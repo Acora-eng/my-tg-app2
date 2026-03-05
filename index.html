@@ -1,0 +1,3101 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#000000">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>SNK App</title>
+    <style>
+        /* --- GLOBAL VARIABLES --- */
+        :root {
+            /* Base Colors (Dark Default) */
+            --bg-color: #050505;
+            --text-color: #ffffff;
+            --glass-bg: rgba(10, 10, 10, 0.8);
+            --glass-border: rgba(255, 255, 255, 0.08);
+            --card-bg: #222;
+            --input-bg: #333;
+            --accent-gold: #FFD700;
+            --accent-red: #ff3b30;
+            --accent-green: #34c759;
+            
+            /* Dimensions & Effects */
+            --blur-amount: 25px;
+            --nav-height: 85px;
+            --card-radius: 22px;
+            --sheet-peek: 60px;
+            --anim-speed: 0.4s;
+            --anim-curve: cubic-bezier(0.2, 0.8, 0.2, 1);
+        }
+
+        /* --- LIGHT THEME OVERRIDES --- */
+        body.light-theme {
+            --bg-color: #f2f2f7;
+            --text-color: #000000;
+            --glass-bg: rgba(255, 255, 255, 0.8);
+            --glass-border: rgba(0, 0, 0, 0.1);
+            --card-bg: #ffffff;
+            --input-bg: #e5e5ea;
+        }
+
+        /* --- FONT SIZE MODIFIERS --- */
+        html.fs-small { font-size: 14px; }
+        html.fs-medium { font-size: 16px; } /* Default */
+        html.fs-large { font-size: 18px; }
+
+        /* --- RESET & BASE STYLES --- */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+            font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', Roboto, Helvetica, Arial, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            overflow: hidden;
+            touch-action: pan-x pan-y;
+            height: 100dvh;
+            overscroll-behavior: none;
+            transition: background-color 0.3s, color 0.3s;
+        }
+
+        /* --- AMBIENT BACKGROUND --- */
+        #ambient-canvas {
+            position: fixed; 
+            top: 0; 
+            left: 0; 
+            width: 100%; 
+            height: 100%;
+            z-index: -1; 
+            opacity: 0.4; 
+            pointer-events: none;
+        }
+
+        /* --- SLIDER SYSTEM --- */
+        .pages-container {
+            position: relative; 
+            width: 100%; 
+            height: 100%;
+            overflow: hidden;
+        }
+
+        .pages-slider {
+            display: flex;
+            width: 100%; 
+            height: 100%;
+            transition: transform var(--anim-speed) var(--anim-curve);
+            will-change: transform;
+        }
+
+        .page {
+            flex: 0 0 100%;
+            width: 100%; 
+            height: 100%;
+            background: transparent;
+            overflow: hidden;
+            position: relative;
+        }
+
+        /* --- PAGE 1: HOME STYLES --- */
+        .page.home {
+            overflow-y: auto;
+            overscroll-behavior-y: contain;
+            scrollbar-width: none;
+            scroll-snap-type: y proximity;
+        }
+        .page.home::-webkit-scrollbar { display: none; }
+
+        .snap-point {
+            position: absolute; 
+            left: 0; 
+            width: 100%; 
+            height: 1px;
+            scroll-snap-align: start; 
+            pointer-events: none;
+        }
+
+        .home-content {
+            padding-top: calc(12vh + 20px + env(safe-area-inset-top));
+            padding-bottom: 120px;
+            width: 100%;
+            min-height: 150vh;
+            opacity: 0; 
+            transform: translateY(50px);
+            will-change: opacity, transform;
+        }
+
+        .section-header {
+            display: flex; 
+            justify-content: space-between; 
+            align-items: center;
+            margin: 30px 20px 25px 20px;
+        }
+        .section-title {
+            font-size: 1.25rem; 
+            font-weight: 800; 
+            color: var(--text-color);
+            letter-spacing: 0.5px; 
+            text-transform: uppercase;
+            margin: 0;
+        }
+        .see-all-btn {
+            font-size: 0.85rem; 
+            font-weight: 500; 
+            color: var(--text-color);
+            cursor: pointer; 
+            padding: 5px; 
+            opacity: 0.8;
+        }
+        .see-all-btn:active { opacity: 0.5; }
+
+        .horizontal-scroll {
+            display: flex; 
+            overflow-x: auto; 
+            padding: 0 20px; 
+            gap: 15px;
+            -webkit-overflow-scrolling: touch; 
+            scrollbar-width: none;
+            position: relative;
+            transition: all 0.3s ease;
+        }
+        .horizontal-scroll::-webkit-scrollbar { display: none; }
+
+        .horizontal-scroll.expanded {
+            flex-wrap: wrap;
+            overflow-x: hidden;
+            overflow-y: visible;
+            padding-right: 20px;
+        }
+
+        .horizontal-scroll.expanded .party-card-item { margin-bottom: 15px; }
+        .horizontal-scroll.expanded .club-circle { margin-bottom: 15px; }
+
+        .list-highlight {
+            position: absolute;
+            top: 0; 
+            left: 0;
+            background: transparent;
+            border: 2px solid rgba(255, 255, 255, 0.8);
+            pointer-events: none;
+            z-index: 10;
+            opacity: 0;
+            border-radius: 20px;
+            box-shadow: 0 0 15px rgba(255,255,255,0.2);
+            transition:
+                transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1),
+                width 0.3s cubic-bezier(0.2, 0.8, 0.2, 1),
+                height 0.3s cubic-bezier(0.2, 0.8, 0.2, 1),
+                opacity 0.2s ease;
+        }
+
+        /* Clubs Circles */
+        .club-circle {
+            flex: 0 0 80px; 
+            display: flex; 
+            flex-direction: column; 
+            align-items: center; 
+            cursor: pointer;
+            position: relative; 
+            z-index: 1;
+        }
+        .club-img-wrap {
+            width: 70px; 
+            height: 70px; 
+            border-radius: 50%; 
+            background: #222;
+            overflow: hidden; 
+            margin-bottom: 8px;
+            transition: transform 0.2s;
+            border: 5px solid rgba(255, 255, 255, 0.15); 
+        }
+        body.light-theme .club-img-wrap { border-color: rgba(0,0,0,0.1); }
+        .club-img-wrap img { width: 100%; height: 100%; object-fit: cover; }
+        .club-circle:active .club-img-wrap { transform: scale(0.95); border-color: var(--text-color); }
+        .club-name-label { 
+            font-size: 0.7rem; 
+            color: #aaa; 
+            text-align: center; 
+            white-space: nowrap; 
+            overflow: hidden; 
+            text-overflow: ellipsis; 
+            width: 100%; 
+        }
+        body.light-theme .club-name-label { color: #666; }
+
+        /* Party Cards */
+        .party-card-item {
+            flex: 0 0 30vw; 
+            height: 180px; 
+            border-radius: 18px; 
+            background: var(--card-bg);
+            overflow: hidden; 
+            position: relative; 
+            cursor: pointer;
+            transition: transform 0.2s;
+            z-index: 1;
+            border: 5px solid rgba(255, 255, 255, 0.15);
+        }
+        body.light-theme .party-card-item { border-color: rgba(0,0,0,0.1); }
+
+        .party-card-item:active { transform: scale(0.97); }
+        .party-img { width: 100%; height: 100%; object-fit: cover; }
+        .party-overlay {
+            position: absolute; 
+            bottom: 0; 
+            left: 0; 
+            width: 100%; 
+            padding: 10px;
+            background: linear-gradient(to top, rgba(0,0,0,0.9), transparent);
+        }
+        .party-title { font-size: 0.8rem; font-weight: 700; color: #fff; }
+        .party-date { font-size: 0.65rem; color: #ccc; }
+
+        /* Logo Text */
+        .glowing-text {
+            position: fixed;
+            left: 50%;
+            transform: translate(-50%, -50%) scale(1);
+            font-size: 28vw;
+            line-height: 1;
+            font-family: 'Arial Black', sans-serif; 
+            font-weight: 900; 
+            color: var(--text-color);
+            text-shadow: 0 0 15px rgba(255,255,255,0.6), 0 0 30px rgba(255,255,255,0.3);
+            letter-spacing: -3px;
+            z-index: 5;
+            pointer-events: none;
+            white-space: nowrap;
+            will-change: transform, top;
+            transition: transform 0.1s linear, top 0.1s linear, color 0.3s;
+            display: flex; 
+            align-items: center; 
+            justify-content: center;
+        }
+        body.light-theme .glowing-text {
+            color: #000;
+            text-shadow: 0 0 15px rgba(0,0,0,0.3), 0 0 30px rgba(0,0,0,0.1);
+        }
+
+        /* --- PAGE DETAILS (Club/Event Info) --- */
+        #page-details {
+            background: #000; 
+            overflow-y: auto; 
+            z-index: 3000;
+            position: fixed; 
+            top: 0; 
+            left: 0; 
+            width: 100%; 
+            height: 100%;
+            transform: none; 
+            transition: opacity 0.3s ease, visibility 0.3s;
+        }
+        #page-details:not(.active) { opacity: 0; visibility: hidden; pointer-events: none; }
+
+        .details-content-wrapper { width: 100%; min-height: 100%; position: relative; }
+        .details-header { position: relative; width: 100%; height: 45vh; }
+        .details-cover {
+            width: 100%; 
+            height: 100%; 
+            object-fit: cover;
+            mask-image: linear-gradient(to bottom, black 60%, transparent 100%);
+            -webkit-mask-image: linear-gradient(to bottom, black 60%, transparent 100%);
+        }
+        .details-back-btn {
+            position: absolute; 
+            top: calc(20px + env(safe-area-inset-top)); 
+            left: 20px;
+            width: 40px; 
+            height: 40px; 
+            border-radius: 50%;
+            background: rgba(0,0,0,0.5); 
+            backdrop-filter: blur(10px);
+            display: flex; 
+            align-items: center; 
+            justify-content: center;
+            cursor: pointer; 
+            border: 1px solid rgba(255,255,255,0.2); 
+            z-index: 700;
+        }
+        .details-back-btn::before { content: '←'; color: #fff; font-size: 20px; font-weight: bold; }
+        .details-body { 
+            padding: 0 20px 40px 20px; 
+            margin-top: -60px; 
+            position: relative; 
+            z-index: 2; 
+        }
+        .details-title { 
+            font-size: 2rem; 
+            font-weight: 900; 
+            color: #fff; 
+            margin-bottom: 10px; 
+            text-shadow: 0 5px 15px rgba(0,0,0,0.5); 
+        }
+        .details-meta { display: flex; gap: 10px; margin-bottom: 20px; }
+        .details-tag { 
+            font-size: 0.75rem; 
+            color: #fff; 
+            background: rgba(255,255,255,0.1); 
+            padding: 6px 12px; 
+            border-radius: 20px; 
+            border: 1px solid rgba(255,255,255,0.1); 
+        }
+        .details-desc { font-size: 0.95rem; line-height: 1.6; color: #ccc; margin-bottom: 30px; }
+        .details-actions { 
+            display: grid; 
+            grid-template-columns: 1fr 1fr; 
+            gap: 15px; 
+            margin-top: 30px; 
+            padding-bottom: 40px; 
+        }
+        .details-btn { 
+            padding: 16px; 
+            border-radius: 16px; 
+            font-weight: 700; 
+            font-size: 1rem; 
+            text-align: center; 
+            border: none; 
+            cursor: pointer; 
+            display: flex; 
+            align-items: center; 
+            justify-content: center; 
+            gap: 8px; 
+        }
+        .btn-book { background: #fff; color: #000; }
+        .btn-taxi { background: #fcb000; color: #000; }
+        .details-events-scroll { 
+            display: flex; 
+            overflow-x: auto; 
+            gap: 15px; 
+            margin: 0 -20px; 
+            padding: 0 20px; 
+            -webkit-overflow-scrolling: touch; 
+            scrollbar-width: none; 
+        }
+        .details-events-scroll::-webkit-scrollbar { display: none; }
+
+        /* --- NAVIGATION BAR --- */
+        .icon-container {
+            position: fixed; 
+            bottom: 0; 
+            left: 0; 
+            width: 100%; 
+            height: var(--nav-height);
+            display: flex; 
+            justify-content: space-around; 
+            align-items: center;
+            z-index: 2600;
+            background: var(--glass-bg);
+            backdrop-filter: blur(var(--blur-amount)); 
+            -webkit-backdrop-filter: blur(var(--blur-amount));
+            border-top: 1px solid var(--glass-border);
+            padding-bottom: env(safe-area-inset-bottom);
+            transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+            padding-left: 10px; 
+            padding-right: 10px;
+        }
+        .icon-container.hidden { transform: translateY(100%); }
+
+        .nav-highlight {
+            position: absolute;
+            height: 55px;
+            top: 15px; 
+            left: 0;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            border-radius: 16px;
+            z-index: 1;
+            pointer-events: none;
+            transition: transform var(--anim-speed) var(--anim-curve), width var(--anim-speed) var(--anim-curve);
+        }
+        body.light-theme .nav-highlight { background: rgba(0,0,0,0.05); border-color: rgba(0,0,0,0.1); }
+
+        .nav-item {
+            position: relative;
+            height: 55px;
+            flex: 1;
+            margin: 0 5px;
+            display: flex; 
+            justify-content: center; 
+            align-items: center; 
+            cursor: pointer;
+            z-index: 2;
+        }
+        .icon {
+            width: 32px; 
+            height: 32px; 
+            opacity: 0.5; 
+            filter: grayscale(100%);
+            transition: opacity 0.3s, transform 0.3s;
+        }
+        body.light-theme .icon { filter: grayscale(100%) invert(1); }
+        .nav-item.active .icon { opacity: 1; filter: none; transform: scale(1.1); }
+        body.light-theme .nav-item.active .icon { filter: invert(1); }
+
+        /* --- PAGE 2: MAP --- */
+        #page2 { display: block; }
+        .map-container { 
+            width: 100%; 
+            height: 100%; 
+            background: #1a1a1a; 
+            position: absolute; 
+            top: 0; 
+            left: 0; 
+            z-index: 1; 
+            transition: transform 0.4s cubic-bezier(0.19, 1, 0.22, 1); 
+        }
+
+        .custom-map-marker { 
+            position: relative; 
+            display: flex; 
+            flex-direction: column; 
+            align-items: center; 
+            justify-content: center; 
+            transform: translate(-50%, -50%); 
+        }
+        .marker-dot { 
+            width: 14px; 
+            height: 14px; 
+            background: #000; 
+            border: 2px solid #fff; 
+            border-radius: 50%; 
+            box-shadow: 0 2px 5px rgba(0,0,0,0.5); 
+            z-index: 2; 
+        }
+        .marker-dot.active-dot { background: #ff0000; border-color: #fff; transform: scale(1.3); }
+
+        .marker-label {
+            position: absolute; 
+            bottom: 18px; 
+            background: rgba(15, 15, 15, 0.7); 
+            backdrop-filter: blur(4px);
+            color: #fff; 
+            font-size: 11px; 
+            font-weight: 600; 
+            padding: 2px 8px; 
+            border-radius: 8px;
+            white-space: nowrap; 
+            pointer-events: none; 
+            text-shadow: 0 1px 2px rgba(0,0,0,0.8); 
+            z-index: 1; 
+            display: block;
+        }
+
+        .map-hover-tooltip {
+            position: absolute; 
+            top: 20px; 
+            left: 50%; 
+            transform: translateX(-50%);
+            background: rgba(15, 15, 15, 0.85); 
+            backdrop-filter: blur(12px); 
+            -webkit-backdrop-filter: blur(12px);
+            padding: 8px 20px; 
+            border-radius: 30px; 
+            border: 1px solid rgba(255,255,255,0.15);
+            color: #fff; 
+            font-weight: 600; 
+            font-size: 14px; 
+            pointer-events: none; 
+            z-index: 200;
+            opacity: 0; 
+            transition: opacity 0.2s ease; 
+            box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+        }
+        .map-hover-tooltip.visible { opacity: 1; }
+
+        .map-popup-card {
+            position: absolute; 
+            bottom: calc(var(--nav-height) + 30px); 
+            left: 15px; 
+            right: 15px;
+            background: rgba(15, 15, 15, 0.95); 
+            backdrop-filter: blur(20px); 
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.15); 
+            border-radius: 20px; 
+            padding: 16px; 
+            z-index: 100;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.6); 
+            opacity: 0; 
+            transform: translateY(20px) scale(0.95); 
+            visibility: hidden;
+            transition: all 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        .map-popup-card.active { opacity: 1; transform: translateY(0) scale(1); visibility: visible; }
+        
+        .map-popup-close {
+            position: absolute; 
+            top: 10px; 
+            right: 10px; 
+            width: 24px; 
+            height: 24px; 
+            background: rgba(255,255,255,0.1);
+            border-radius: 50%; 
+            color: #fff; 
+            display: flex; 
+            justify-content: center; 
+            align-items: center;
+            font-size: 18px; 
+            cursor: pointer;
+        }
+        .map-popup-row { display: flex; gap: 12px; align-items: center; margin-bottom: 12px; }
+        .map-popup-img { 
+            width: 60px; 
+            height: 60px; 
+            border-radius: 50%; 
+            object-fit: cover; 
+            border: 2px solid rgba(255,255,255,0.1); 
+            flex-shrink: 0; 
+        }
+        .map-popup-title { font-size: 1.1rem; font-weight: 800; color: #fff; margin-bottom: 2px; }
+        .map-popup-addr { font-size: 0.75rem; color: #aaa; }
+        .map-popup-desc {
+            font-family: 'Courier New', monospace; 
+            font-size: 0.8rem; 
+            line-height: 1.4; 
+            color: #ddd;
+            min-height: 40px; 
+            margin-bottom: 12px; 
+            background: rgba(255,255,255,0.03); 
+            padding: 8px; 
+            border-radius: 8px;
+        }
+        .typing-cursor::after { content: '|'; animation: blink 1s step-start infinite; }
+        @keyframes blink { 50% { opacity: 0; } }
+        .map-popup-btn { 
+            width: 100%; 
+            padding: 10px; 
+            background: #fff; 
+            color: #000; 
+            border: none; 
+            border-radius: 10px; 
+            font-weight: 700; 
+            font-size: 0.9rem; 
+            cursor: pointer; 
+        }
+
+        .location-button {
+            position: absolute; 
+            bottom: calc(var(--nav-height) + var(--sheet-peek) + 20px); 
+            right: 16px;
+            width: 44px; 
+            height: 44px; 
+            background: rgba(30,30,30,0.9);
+            border: 1px solid rgba(255,255,255,0.2); 
+            backdrop-filter: blur(10px);
+            border-radius: 50%; 
+            display: flex; 
+            align-items: center; 
+            justify-content: center;
+            z-index: 60; 
+            transition: bottom 0.4s cubic-bezier(0.19, 1, 0.22, 1); 
+            cursor: pointer;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.4);
+        }
+        .location-button::before { content: '➤'; color: #fff; font-size: 16px; }
+
+        /* --- BOTTOM SHEET --- */
+        .bottom-sheet {
+            position: absolute; 
+            bottom: 0; 
+            left: 0; 
+            width: 100%;
+            height: 50vh;
+            background: var(--glass-bg);
+            backdrop-filter: blur(40px); 
+            -webkit-backdrop-filter: blur(40px);
+            border-radius: 0;
+            border-top: 1px solid var(--glass-border);
+            box-shadow: 0 -10px 40px rgba(0,0,0,0.6); 
+            z-index: 50;
+            display: flex; 
+            flex-direction: column;
+            transform: translateY(100%);
+            will-change: transform;
+            transition: background 0.3s;
+        }
+        .sheet-header {
+            width: 100%; 
+            height: 40px; 
+            flex-shrink: 0;
+            display: flex; 
+            justify-content: center; 
+            align-items: center;
+            cursor: grab; 
+            background: transparent;
+            touch-action: none;
+            user-select: none;
+        }
+        .sheet-handle { width: 40px; height: 4px; background: rgba(255,255,255,0.3); border-radius: 2px; }
+        body.light-theme .sheet-handle { background: rgba(0,0,0,0.3); }
+
+        .locations-list {
+            flex: 1; 
+            overflow-y: auto; 
+            -webkit-overflow-scrolling: touch;
+            padding: 10px 16px calc(var(--nav-height) + 20px) 16px;
+        }
+        .loc-card {
+            background: rgba(255,255,255,0.05); 
+            border: 1px solid rgba(255,255,255,0.05);
+            border-radius: 16px; 
+            margin-bottom: 12px;
+            display: flex; 
+            align-items: center; 
+            padding: 12px; 
+            cursor: pointer; 
+            position: relative;
+        }
+        body.light-theme .loc-card { background: #fff; border-color: rgba(0,0,0,0.1); box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
+
+        .loc-circle-img { 
+            width: 60px; 
+            height: 60px; 
+            border-radius: 50%; 
+            object-fit: cover; 
+            border: 2px solid rgba(255,255,255,0.1); 
+            flex-shrink: 0; 
+            margin-right: 15px; 
+        }
+        body.light-theme .loc-circle-img { border-color: rgba(0,0,0,0.1); }
+        .loc-info-side { flex: 1; padding-right: 10px; }
+        .loc-name { font-size: 1rem; font-weight: 700; color: var(--text-color); margin-bottom: 4px; }
+        .loc-address { font-size: 0.75rem; color: #999; margin-bottom: 6px; }
+        .loc-desc { 
+            font-size: 0.65rem; 
+            color: #ccc; 
+            display: inline-block; 
+            background: rgba(255,255,255,0.1); 
+            padding: 4px 8px; 
+            border-radius: 6px; 
+        }
+        body.light-theme .loc-desc { color: #666; background: rgba(0,0,0,0.05); }
+        
+        .loc-goto-btn {
+            background: rgba(255,255,255,0.15); 
+            color: #fff; 
+            border: none;
+            border-radius: 8px; 
+            padding: 8px 12px; 
+            font-size: 0.7rem; 
+            font-weight: 600;
+            cursor: pointer; 
+            white-space: nowrap; 
+            flex-shrink: 0; 
+            transition: background 0.2s;
+        }
+        body.light-theme .loc-goto-btn { background: #000; color: #fff; }
+        .loc-goto-btn:active { background: rgba(255,255,255,0.3); }
+
+        /* --- PAGE 3: WALLET --- */
+        #page3 { display: block; overflow-y: auto; -webkit-overflow-scrolling: touch; height: 100%; }
+        .tickets-container {
+            width: 100%; 
+            min-height: 100%; 
+            display: flex; 
+            flex-direction: column; 
+            align-items: center;
+            padding-top: calc(70px + env(safe-area-inset-top)); 
+            padding-bottom: calc(var(--nav-height) + 40px);
+        }
+        .wallet-title {
+            font-family: 'Arial Black', sans-serif; 
+            font-size: 2.2rem; 
+            font-weight: 900;
+            color: var(--text-color); 
+            text-align: center; 
+            width: 100%; 
+            margin-bottom: 25px; 
+            flex-shrink: 0;
+            text-shadow: 0 0 10px rgba(255,255,255,0.5);
+        }
+        body.light-theme .wallet-title { color: #000; text-shadow: none; }
+
+        .card-stack { 
+            position: relative; 
+            width: 335px; 
+            height: auto; 
+            margin: 0 auto; 
+            flex-shrink: 0; 
+            padding-bottom: 20px; 
+        }
+        .stacked-card {
+            position: relative; 
+            width: 100%; 
+            height: 200px;
+            border-radius: 20px; 
+            padding: 25px; 
+            color: #ffffff; 
+            box-shadow: 0 12px 24px rgba(0,0,0,0.5); 
+            cursor: pointer; 
+            margin: 0 auto; 
+            overflow: hidden;
+            transition: transform 0.2s, box-shadow 0.2s;
+            opacity: 1 !important; 
+        }
+        .stacked-card.dragging { z-index: 1000 !important; transition: none; transform: scale(1.05); box-shadow: 0 20px 40px rgba(0,0,0,0.6); }
+        
+        .stacked-card:nth-child(1) { margin-top: 0; z-index: 1; }
+        .stacked-card:nth-child(2) { margin-top: -140px; z-index: 2; }
+        .stacked-card:nth-child(3) { margin-top: -140px; z-index: 3; }
+        .stacked-card:nth-child(4) { margin-top: -140px; z-index: 4; }
+        .stacked-card:nth-child(5) { margin-top: -140px; z-index: 5; }
+        .stacked-card:nth-child(6) { margin-top: -140px; z-index: 6; }
+        .stacked-card:nth-child(7) { margin-top: -140px; z-index: 7; }
+        .stacked-card:nth-child(8) { margin-top: -140px; z-index: 8; }
+        
+        .bank-name { 
+            position: absolute; top: 25px; right: 25px; 
+            font-size: 1.25rem; font-weight: 700; z-index: 1; 
+            text-shadow: 0 1px 3px rgba(0,0,0,0.3); 
+            opacity: 1 !important;
+        }
+        .card-type { 
+            position: absolute; bottom: 25px; right: 25px; 
+            font-size: 0.9rem; font-weight: 700; 
+            background: rgba(255,255,255,0.25); 
+            padding: 5px 12px; border-radius: 12px; 
+            backdrop-filter: blur(5px); z-index: 1; 
+            opacity: 1 !important;
+        }
+        .stacked-card[data-text-color="dark"] .bank-name,
+        .stacked-card[data-text-color="dark"] .card-type { color: #000000; text-shadow: none; }
+        
+        .stacked-card[data-card-name="NEBar"] { background: linear-gradient(135deg, #000000 0%, #8B0000 100%); }
+        .stacked-card[data-card-name="MILO"] { background: linear-gradient(135deg, #000000 0%, #ffffff 100%); }
+        .stacked-card[data-card-name="ПМ-бар"] { background: linear-gradient(135deg, #000000 0%, #222222 100%); }
+        .stacked-card[data-card-name="NIKO1560"] { background: linear-gradient(135deg, #000000 0%, #FFD700 100%); }
+        .stacked-card[data-card-name="TITRE"] { background: linear-gradient(135deg, #000000 0%, #FFFFFF 100%); }
+        .stacked-card[data-card-name="Гудбай Америка"] { background: linear-gradient(135deg, #FFFFFF 0%, #EEEEEE 100%); }
+        .stacked-card[data-card-name="РУКИ ВВЕРХ"] { background: linear-gradient(135deg, #FFD700 0%, #FFFF00 100%); }
+        .stacked-card[data-card-name="ROZAS"] { background: linear-gradient(135deg, #000000 0%, #FFFFFF 50%, #FF0000 100%); }
+
+        /* --- PAGE 4: RATING --- */
+        #page4 {
+            display: flex; flex-direction: column; overflow: hidden;
+            background: linear-gradient(to bottom, #111, #000);
+        }
+        body.light-theme #page4 { background: linear-gradient(to bottom, #f0f0f0, #e0e0e0); }
+
+        .rating-header-bg {
+            padding-top: calc(20px + env(safe-area-inset-top));
+            padding-bottom: 20px;
+            background: radial-gradient(circle at center, rgba(255,215,0,0.15) 0%, transparent 70%);
+            display: flex; flex-direction: column; align-items: center; flex-shrink: 0;
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+        }
+        .podium-title {
+            font-size: 1.5rem; font-weight: 800; color: var(--text-color); margin-bottom: 20px;
+            text-transform: uppercase; letter-spacing: 2px;
+            text-shadow: 0 0 10px rgba(255,215,0,0.5);
+        }
+        .podium-container {
+            display: flex; align-items: flex-end; justify-content: center; gap: 15px;
+            width: 100%; max-width: 400px; margin-bottom: 10px;
+        }
+        .podium-item {
+            display: flex; flex-direction: column; align-items: center; text-align: center;
+            position: relative;
+        }
+        .podium-avatar-wrap {
+            position: relative;
+            border-radius: 50%; padding: 3px; 
+            margin-bottom: 12px;
+            background: linear-gradient(180deg, rgba(255,255,255,0.3), transparent);
+        }
+        .podium-avatar {
+            width: 60px; height: 60px; border-radius: 50%; object-fit: cover;
+            border: 2px solid #000; display: block;
+        }
+        .podium-rank {
+            position: absolute; bottom: -8px; left: 50%; transform: translateX(-50%);
+            width: 20px; height: 20px; border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 0.75rem; font-weight: 800; color: #000;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.8);
+            z-index: 5;
+        }
+        .podium-name { 
+            font-size: 0.75rem; font-weight: 700; color: var(--text-color); 
+            margin-bottom: 2px; max-width: 80px; overflow: hidden; 
+            text-overflow: ellipsis; white-space: nowrap; 
+        }
+        .podium-score { font-size: 0.65rem; color: #aaa; font-weight: 500; }
+        body.light-theme .podium-score { color: #666; }
+
+        .podium-item.first .podium-avatar { width: 85px; height: 85px; border-color: #FFD700; }
+        .podium-item.first .podium-rank { background: #FFD700; width: 24px; height: 24px; font-size: 14px; bottom: -10px; border: 1px solid #000; }
+        .podium-item.second .podium-avatar { width: 65px; height: 65px; border-color: #C0C0C0; }
+        .podium-item.second .podium-rank { background: #C0C0C0; border: 1px solid #000; }
+        .podium-item.third .podium-avatar { width: 65px; height: 65px; border-color: #CD7F32; }
+        .podium-item.third .podium-rank { background: #CD7F32; border: 1px solid #000; }
+
+        .rating-list {
+            flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch;
+            padding: 10px 15px;
+            padding-bottom: calc(var(--nav-height) + 80px); 
+        }
+        .rank-row {
+            display: flex; align-items: center;
+            background: rgba(255,255,255,0.03);
+            border-radius: 12px; padding: 12px; margin-bottom: 8px;
+            border: 1px solid rgba(255,255,255,0.03);
+        }
+        body.light-theme .rank-row { background: #fff; border-color: rgba(0,0,0,0.1); }
+        .rank-num { width: 30px; font-size: 0.9rem; font-weight: 700; color: #666; text-align: center; margin-right: 10px; }
+        .rank-img { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; margin-right: 12px; background: #333; }
+        .rank-info { flex: 1; }
+        .rank-name { font-size: 0.9rem; font-weight: 600; color: var(--text-color); margin-bottom: 2px; }
+        .rank-points { font-size: 0.75rem; color: #888; }
+        .rank-badge {
+            background: rgba(255,255,255,0.1); padding: 4px 8px; border-radius: 6px;
+            font-size: 0.7rem; color: #ccc; font-weight: 500;
+        }
+        body.light-theme .rank-badge { background: rgba(0,0,0,0.05); color: #666; }
+
+        .user-rank-sticky {
+            position: absolute; bottom: var(--nav-height); left: 0; width: 100%;
+            height: 70px;
+            background: var(--glass-bg);
+            backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+            border-top: 1px solid var(--glass-border);
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 0 20px; z-index: 40;
+            box-shadow: 0 -5px 20px rgba(0,0,0,0.5);
+        }
+        .my-rank-info { display: flex; align-items: center; gap: 12px; }
+        .my-rank-num { font-size: 1.5rem; font-weight: 800; color: var(--text-color); font-style: italic; }
+        .my-avatar { width: 44px; height: 44px; border-radius: 50%; border: 2px solid var(--text-color); object-fit: cover; }
+        .my-details { display: flex; flex-direction: column; }
+        .my-name { font-size: 0.9rem; font-weight: 700; color: var(--text-color); }
+        .my-score { font-size: 0.75rem; color: #aaa; }
+        .my-points-display { font-size: 1rem; font-weight: 700; color: #FFD700; text-shadow: 0 0 10px rgba(255,215,0,0.3); }
+
+        /* --- PAGE 5: PROFILE --- */
+        #page5 {
+            display: block; overflow-y: auto; -webkit-overflow-scrolling: touch; height: 100%;
+            padding-bottom: calc(var(--nav-height) + 20px);
+        }
+        .profile-container {
+            display: flex; flex-direction: column; align-items: center;
+            padding: calc(20px + env(safe-area-inset-top)) 20px 40px 20px;
+        }
+        .profile-header {
+            display: flex; flex-direction: column; align-items: center; margin-bottom: 25px;
+            position: relative; width: 100%; text-align: center;
+        }
+        .profile-avatar-container {
+            position: relative; width: 100px; height: 100px; margin-bottom: 15px;
+        }
+        .profile-avatar-img {
+            width: 100%; height: 100%; border-radius: 50%; object-fit: cover;
+            border: 3px solid rgba(255,255,255,0.1); box-shadow: 0 5px 20px rgba(0,0,0,0.5);
+        }
+        body.light-theme .profile-avatar-img { border-color: rgba(0,0,0,0.1); }
+        .profile-edit-badge {
+            position: absolute; bottom: 0; right: 0;
+            width: 30px; height: 30px; background: var(--accent-gold);
+            border-radius: 50%; display: flex; align-items: center; justify-content: center;
+            color: #000; font-size: 14px; border: 2px solid #000;
+            cursor: pointer;
+        }
+        .profile-name-row {
+            display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 5px; width: 100%;
+        }
+        .profile-name-text {
+            font-size: 1.5rem; font-weight: 800; color: var(--text-color);
+        }
+        .profile-edit-name-btn {
+            font-size: 1rem; color: #666; cursor: pointer; padding: 5px;
+        }
+        .profile-status {
+            font-size: 0.75rem; color: var(--accent-gold); font-weight: 600;
+            text-transform: uppercase; letter-spacing: 1px;
+            background: rgba(255,215,0,0.1); padding: 4px 10px; border-radius: 20px;
+        }
+
+        .wallet-widget {
+            width: 100%;
+            background: linear-gradient(135deg, #1a1a1a 0%, #0d0d0d 100%);
+            border: 1px solid rgba(255,255,255,0.08);
+            border-radius: 20px; padding: 20px;
+            display: flex; justify-content: space-between; align-items: center;
+            margin-bottom: 25px; cursor: pointer;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+            position: relative; overflow: hidden;
+        }
+        body.light-theme .wallet-widget {
+            background: linear-gradient(135deg, #fff 0%, #f2f2f7 100%);
+            border-color: rgba(0,0,0,0.1);
+        }
+        .wallet-widget::before {
+            content: ''; position: absolute; top: -50%; right: -20%; width: 100px; height: 100px;
+            background: var(--accent-gold); filter: blur(50px); opacity: 0.1;
+        }
+        .wallet-info { position: relative; z-index: 1; }
+        .wallet-label { font-size: 0.75rem; color: #888; margin-bottom: 4px; }
+        .wallet-amount { font-size: 1.75rem; font-weight: 800; color: var(--text-color); }
+        .wallet-icon-wrap {
+            width: 50px; height: 50px; background: rgba(255,215,0,0.1);
+            border-radius: 50%; display: flex; align-items: center; justify-content: center;
+            color: var(--accent-gold); font-size: 24px;
+        }
+
+        .profile-menu { width: 100%; display: flex; flex-direction: column; gap: 12px; }
+        .menu-item {
+            display: flex; align-items: center; justify-content: space-between;
+            background: var(--card-bg); padding: 16px; border-radius: 16px;
+            cursor: pointer; transition: background 0.2s; border: 1px solid transparent;
+        }
+        body.light-theme .menu-item { background: #fff; box-shadow: 0 2px 8px rgba(0,0,0,0.05); }
+        .menu-item:active { background: rgba(255,255,255,0.1); }
+        body.light-theme .menu-item:active { background: #eee; }
+        .menu-left { display: flex; align-items: center; gap: 15px; }
+        .menu-icon {
+            width: 36px; height: 36px; border-radius: 10px; background: rgba(255,255,255,0.08);
+            display: flex; align-items: center; justify-content: center; font-size: 18px;
+        }
+        body.light-theme .menu-icon { background: rgba(0,0,0,0.05); }
+        .menu-title { font-size: 1rem; font-weight: 500; color: var(--text-color); }
+        .menu-right { color: #666; font-size: 14px; }
+        .menu-right.highlight { color: var(--accent-gold); }
+        body.light-theme .menu-right.highlight { color: #d4af37; font-weight: 600; }
+
+        .menu-item.admin {
+            background: rgba(255, 59, 48, 0.15);
+            border: 1px solid var(--accent-red);
+        }
+        .menu-item.admin .menu-title, .menu-item.admin .menu-icon, .menu-item.admin .menu-right {
+            color: var(--accent-red);
+        }
+
+        /* --- MODAL BASE STYLES --- */
+        .modal-overlay {
+            position: fixed; inset: 0; background: rgba(0,0,0,0.6); z-index: 2000;
+            display: none; justify-content: center; align-items: center;
+            backdrop-filter: blur(10px); opacity: 0; transition: opacity 0.3s;
+        }
+        .modal-content {
+            background: var(--card-bg); width: 320px; border-radius: 20px; padding: 30px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.5); animation: modalPop 0.3s ease-out;
+            position: relative; transition: all 0.3s ease; color: var(--text-color);
+        }
+        body.light-theme .modal-content { box-shadow: 0 20px 60px rgba(0,0,0,0.1); }
+        @keyframes modalPop { from { opacity: 0; transform: scale(0.9); } to { opacity: 1; transform: scale(1); } }
+        .modal-overlay.open { opacity: 1; }
+        .modal-close {
+            position: absolute; top: 15px; right: 15px; width: 30px; height: 30px;
+            background: rgba(255,255,255,0.1); border-radius: 50%; display: flex; align-items: center; justify-content: center;
+            color: var(--text-color); cursor: pointer;
+        }
+        body.light-theme .modal-close { background: rgba(0,0,0,0.1); color: #000; }
+        .modal-card-name { font-size: 1.5rem; font-weight: 700; text-align: center; color: var(--text-color); margin-bottom: 20px; }
+
+        /* --- ADMIN MODAL STYLES --- */
+        .admin-modal-content {
+            width: 95%; max-width: 500px; height: 80vh; display: flex; flex-direction: column; padding: 20px;
+        }
+        .admin-tabs {
+            display: flex; overflow-x: auto; gap: 10px; padding-bottom: 10px; margin-bottom: 15px;
+            scrollbar-width: none; -webkit-overflow-scrolling: touch; border-bottom: 1px solid rgba(255,255,255,0.1);
+            flex-shrink: 0; padding-right: 20px; 
+        }
+        body.light-theme .admin-tabs { border-color: rgba(0,0,0,0.1); }
+        .admin-tabs::-webkit-scrollbar { display: none; }
+        .admin-tab {
+            padding: 8px 16px; border-radius: 20px; background: rgba(255,255,255,0.1); color: var(--text-color);
+            border: none; font-size: 0.85rem; font-weight: 600; white-space: nowrap; cursor: pointer;
+            transition: background 0.3s, color 0.3s;
+        }
+        body.light-theme .admin-tab { background: rgba(0,0,0,0.05); }
+        .admin-tab.active { background: var(--accent-red); color: #fff; }
+        .admin-panels { flex: 1; overflow-y: auto; position: relative; }
+        .admin-panel { display: none; animation: fadeIn 0.3s; padding: 10px 0; }
+        .admin-panel.active { display: block; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+        /* Admin UI Buttons & Elements */
+        .admin-action-btn {
+            width: 100%; background: var(--input-bg); color: var(--text-color);
+            padding: 15px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.1);
+            margin-bottom: 15px; font-weight: 600; font-size: 1rem; cursor: pointer;
+            transition: background 0.2s;
+        }
+        body.light-theme .admin-action-btn { border-color: rgba(0,0,0,0.1); }
+        .admin-action-btn:active { background: rgba(255,255,255,0.1); }
+        .admin-back-btn { margin-bottom: 15px; cursor: pointer; color: var(--accent-gold); font-weight: 600; display: inline-block;}
+        .admin-list-item {
+            padding: 12px; background: rgba(255,255,255,0.05); border-radius: 8px;
+            margin-bottom: 10px; cursor: pointer; display: flex; align-items: center; gap: 10px;
+            border: 1px solid rgba(255,255,255,0.05);
+        }
+        body.light-theme .admin-list-item { background: #fff; border-color: rgba(0,0,0,0.1); }
+        .admin-list-item img { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; }
+        .admin-img-preview {
+            width: 100px; height: 100px; border-radius: 50%; background: var(--input-bg);
+            margin: 0 auto 20px; display: flex; align-items: center; justify-content: center;
+            overflow: hidden; cursor: pointer; border: 2px dashed rgba(255,255,255,0.2);
+        }
+        body.light-theme .admin-img-preview { border-color: rgba(0,0,0,0.2); }
+        .admin-checkbox {
+            width: 22px; height: 22px; accent-color: var(--accent-gold); cursor: pointer;
+        }
+
+        /* Select styling for Admin Forms */
+        select.edit-input {
+            appearance: none;
+            -webkit-appearance: none;
+            background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" fill="white" viewBox="0 0 16 16"><path d="M7.247 11.14 2.451 5.658C1.885 5.013 2.345 4 3.204 4h9.592a1 1 0 0 1 .753 1.659l-4.796 5.48a1 1 0 0 1-1.506 0z"/></svg>');
+            background-repeat: no-repeat;
+            background-position: right 15px center;
+            padding-right: 40px;
+        }
+        body.light-theme select.edit-input {
+            background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" fill="black" viewBox="0 0 16 16"><path d="M7.247 11.14 2.451 5.658C1.885 5.013 2.345 4 3.204 4h9.592a1 1 0 0 1 .753 1.659l-4.796 5.48a1 1 0 0 1-1.506 0z"/></svg>');
+        }
+        select.edit-input option {
+            background: var(--card-bg);
+            color: var(--text-color);
+        }
+
+        /* --- TICKET HISTORY STYLES --- */
+        .history-list {
+            display: flex; flex-direction: column; gap: 10px; max-height: 50vh; overflow-y: auto; margin-bottom: 20px;
+        }
+        .ticket-card {
+            background: var(--input-bg);
+            border-radius: 12px;
+            padding: 15px;
+            cursor: pointer;
+            border: 1px solid rgba(255,255,255,0.05);
+            transition: background 0.2s;
+        }
+        body.light-theme .ticket-card { border-color: rgba(0,0,0,0.1); }
+        .ticket-card:active { background: rgba(255,255,255,0.1); }
+        .ticket-header {
+            display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px;
+        }
+        .ticket-id { font-size: 0.8rem; color: #888; font-weight: 600; }
+        .ticket-status { 
+            font-size: 0.7rem; padding: 2px 8px; border-radius: 4px; font-weight: 600; 
+        }
+        .ticket-status.open { background: rgba(52, 199, 89, 0.2); color: var(--accent-green); }
+        .ticket-status.closed { background: rgba(142, 142, 147, 0.2); color: #8e8e93; }
+        .ticket-subject { font-size: 1rem; font-weight: 600; color: var(--text-color); margin-bottom: 5px; }
+        .ticket-date { font-size: 0.7rem; color: #666; }
+        .new-ticket-btn {
+            width: 100%;
+            background: var(--accent-gold);
+            color: #000;
+            font-weight: 700;
+            padding: 14px;
+            border-radius: 12px;
+            border: none;
+            font-size: 1rem;
+            cursor: pointer;
+            display: flex; align-items: center; justify-content: center; gap: 8px;
+        }
+
+        /* --- CHAT MODAL STYLES --- */
+        .chat-header-row {
+            display: flex; align-items: center; justify-content: space-between; margin-bottom: 15px; padding-bottom: 15px; border-bottom: 1px solid rgba(255,255,255,0.1);
+        }
+        body.light-theme .chat-header-row { border-color: rgba(0,0,0,0.1); }
+        .chat-back-btn { font-size: 1.2rem; cursor: pointer; padding: 5px; }
+        .chat-title-wrap { text-align: center; }
+        .chat-title-id { font-size: 0.8rem; color: #888; }
+        .chat-container { display: flex; flex-direction: column; height: 50vh; }
+        .chat-messages {
+            flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 10px;
+            padding: 10px; background: rgba(0,0,0,0.2); border-radius: 12px; margin-bottom: 15px;
+        }
+        body.light-theme .chat-messages { background: rgba(0,0,0,0.03); }
+        .chat-msg { max-width: 80%; padding: 10px 14px; border-radius: 16px; font-size: 0.9rem; line-height: 1.4; animation: msgPop 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
+        @keyframes msgPop { from { opacity: 0; transform: scale(0.8) translateY(10px); } to { opacity: 1; transform: scale(1) translateY(0); } }
+        .bot-msg { align-self: flex-start; background: var(--input-bg); color: var(--text-color); border-bottom-left-radius: 4px; }
+        .user-msg { align-self: flex-end; background: var(--accent-gold); color: #000; border-bottom-right-radius: 4px; font-weight: 500; }
+        .chat-input-area { display: flex; gap: 10px; }
+        .chat-input { flex: 1; background: var(--input-bg); border: none; padding: 12px; border-radius: 20px; color: var(--text-color); outline: none; }
+        .chat-send-btn { width: 40px; height: 40px; border-radius: 50%; background: var(--text-color); color: var(--bg-color); border: none; display: flex; align-items: center; justify-content: center; font-size: 18px; cursor: pointer; }
+
+        /* --- SETTINGS STYLES --- */
+        .settings-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; padding-bottom: 15px; border-bottom: 1px solid rgba(255,255,255,0.1); }
+        body.light-theme .settings-row { border-color: rgba(0,0,0,0.1); }
+        .settings-label { font-size: 1rem; font-weight: 600; }
+        .theme-toggle { position: relative; width: 50px; height: 28px; background: var(--input-bg); border-radius: 20px; cursor: pointer; transition: background 0.3s; }
+        .theme-toggle::after { content: ''; position: absolute; top: 2px; left: 2px; width: 24px; height: 24px; background: #fff; border-radius: 50%; transition: transform 0.3s; box-shadow: 0 2px 5px rgba(0,0,0,0.2); }
+        .theme-toggle.active { background: #34c759; }
+        .theme-toggle.active::after { transform: translateX(22px); }
+        .font-selector { display: flex; background: var(--input-bg); padding: 4px; border-radius: 12px; gap: 4px; }
+        .font-btn { flex: 1; padding: 6px 12px; border-radius: 8px; border: none; background: transparent; color: var(--text-color); cursor: pointer; font-weight: 600; font-size: 14px; }
+        .font-btn.active { background: var(--bg-color); box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+
+        /* --- SUBSCRIPTION STYLES --- */
+        .sub-scroll { display: flex; overflow-x: auto; gap: 15px; padding-bottom: 10px; margin-bottom: 20px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+        .sub-scroll::-webkit-scrollbar { display: none; }
+        .sub-card { flex: 0 0 240px; background: var(--input-bg); border-radius: 20px; padding: 20px; position: relative; border: 1px solid rgba(255,255,255,0.05); display: flex; flex-direction: column; }
+        body.light-theme .sub-card { border-color: rgba(0,0,0,0.1); }
+        .sub-card.featured { border: 1px solid var(--accent-gold); box-shadow: 0 0 15px rgba(255,215,0,0.1); }
+        .sub-tier-title { font-size: 1.2rem; font-weight: 800; margin-bottom: 5px; color: var(--text-color); }
+        .sub-price { font-size: 1.5rem; font-weight: 900; margin-bottom: 15px; color: var(--text-color); }
+        .sub-desc { font-size: 0.8rem; color: #888; margin-bottom: 20px; line-height: 1.4; flex: 1; }
+        .sub-btn { width: 100%; padding: 12px; border-radius: 10px; border: none; font-weight: 700; cursor: pointer; }
+        .sub-btn.gold { background: var(--accent-gold); color: #000; }
+        .sub-btn.outline { background: transparent; border: 1px solid var(--text-color); color: var(--text-color); }
+        .custom-sub-btn { width: 100%; padding: 14px; border-radius: 12px; background: rgba(255,255,255,0.1); color: var(--text-color); border: 1px dashed rgba(255,255,255,0.3); font-weight: 600; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 10px; }
+        body.light-theme .custom-sub-btn { background: rgba(0,0,0,0.05); border-color: rgba(0,0,0,0.2); }
+
+        /* --- MISC MODALS --- */
+        .docs-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 15px; margin-top: 20px; overflow-y: auto; max-height: 60vh; }
+        .doc-card { aspect-ratio: 1.5; background: var(--input-bg); border-radius: 12px; overflow: hidden; position: relative; border: 1px dashed rgba(255,255,255,0.2); display: flex; align-items: center; justify-content: center; cursor: pointer; }
+        body.light-theme .doc-card { border-color: rgba(0,0,0,0.2); }
+        .doc-card img { width: 100%; height: 100%; object-fit: cover; display: none; }
+        .doc-card.has-img img { display: block; }
+        .doc-card.has-img .doc-placeholder { display: none; }
+        .doc-placeholder { color: #666; font-size: 30px; }
+        .doc-label { position: absolute; bottom: 0; left: 0; width: 100%; background: rgba(0,0,0,0.7); padding: 5px; font-size: 10px; text-align: center; color: #fff; }
+        .edit-input { width: 100%; background: var(--input-bg); border: 1px solid rgba(255,255,255,0.1); color: var(--text-color); padding: 15px; border-radius: 12px; font-size: 1.1rem; margin-bottom: 20px; outline: none; }
+        body.light-theme .edit-input { border-color: rgba(0,0,0,0.1); }
+        .save-btn { width: 100%; background: var(--text-color); color: var(--bg-color); font-weight: 700; padding: 15px; border-radius: 12px; border: none; font-size: 1rem; cursor: pointer; }
+        
+        /* Wallet Modal Specifics */
+        .modal-bonuses { font-size: 2rem; font-weight: 700; text-align: center; margin: 10px 0; color: #fff; }
+        .modal-qr { width: 150px; height: 150px; margin: 0 auto 20px; background: #fff; border-radius: 12px; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+        .modal-qr img { width: 100%; height: 100%; object-fit: cover; }
+        .modal-content.dark-text * { color: #000000 !important; text-shadow: none !important; }
+        .modal-content.dark-text .modal-close { background: rgba(0,0,0,0.1); color: #000; }
+        .modal-content.dark-theme { background: #1a1a1a; color: #fff; border: 1px solid rgba(255,255,255,0.1); }
+        .modal-content.dark-theme .modal-close { background: rgba(255,255,255,0.1); color: #fff; }
+
+        /* --- FULL LIST MODAL --- */
+        .full-list-modal { position: fixed; inset: 0; z-index: 2500; background: var(--bg-color); display: none; flex-direction: column; opacity: 0; transition: opacity 0.3s; padding: calc(20px + env(safe-area-inset-top)) 20px 20px 20px; }
+        .full-list-modal.active { opacity: 1; }
+        .fl-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+        .fl-title { font-size: 1.5rem; font-weight: 800; color: var(--text-color); }
+        .fl-close { font-size: 30px; color: var(--text-color); cursor: pointer; }
+        .fl-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 15px; overflow-y: auto; padding-bottom: 120px; }
+        .fl-item { background: var(--card-bg); border-radius: 16px; overflow: hidden; display: flex; flex-direction: column; height: 220px; position: relative; }
+        .fl-img { width: 100%; height: 100%; object-fit: cover; flex-shrink: 0; mask-image: linear-gradient(to bottom, black 60%, transparent 100%); -webkit-mask-image: linear-gradient(to bottom, black 60%, transparent 100%); }
+        .fl-item-overlay { position: absolute; bottom: 0; left: 0; width: 100%; padding: 10px; background: linear-gradient(to top, rgba(0,0,0,0.9), transparent); }
+        .fl-name { font-size: 0.8rem; font-weight: 700; color: #fff; margin-bottom: 2px; line-height: 1.2; }
+        .fl-sub { font-size: 0.7rem; color: #ccc; }
+
+        /* --- REELS MODAL --- */
+        .reels-overlay { position: fixed; inset: 0; z-index: 3500; display: none; background: #000; transform: translateY(100%); transition: transform 0.3s cubic-bezier(0.19, 1, 0.22, 1); }
+        .reels-overlay.active { transform: translateY(0); }
+        .reels-content-wrapper { position: relative; width: 100%; height: 100%; background: #000; overflow-y: auto; overflow-x: hidden; }
+        .reels-top-bar { position: fixed; top: 0; left: 0; width: 100%; padding: 10px 10px 0; z-index: 20; pointer-events: none; }
+        .story-progress { display: flex; gap: 4px; height: 3px; width: 100%; pointer-events: auto; }
+        .story-bar { flex: 1; background: rgba(255,255,255,0.3); border-radius: 2px; overflow: hidden; }
+        .story-fill { width: 0%; height: 100%; background: #fff; }
+        .reels-close-btn { position: fixed; top: 40px; right: 20px; font-size: 30px; color: #fff; z-index: 30; text-shadow: 0 2px 5px rgba(0,0,0,0.5); cursor: pointer; }
+        .reels-media-container { position: relative; width: 100%; height: 100vh; display: flex; align-items: center; justify-content: center; }
+        .reels-img { width: 100%; height: 100%; object-fit: cover; }
+        .reels-tap-area { position: absolute; top: 0; bottom: 0; width: 30%; z-index: 5; }
+        .tap-left { left: 0; }
+        .tap-right { right: 0; width: 70%; }
+        .reels-like-container { position: absolute; right: 15px; bottom: 50px; z-index: 20; display: flex; flex-direction: column; align-items: center; gap: 5px; }
+        .like-btn { font-size: 32px; color: #fff; cursor: pointer; transition: transform 0.2s; text-shadow: 0 2px 10px rgba(0,0,0,0.5); }
+        .like-btn.active { color: #ff3b30; transform: scale(1.1); }
+        .like-count { font-size: 12px; color: #fff; font-weight: 600; text-shadow: 0 1px 3px rgba(0,0,0,0.5); }
+        .reels-details-block { position: relative; background: #000; padding: 20px; min-height: 100vh; z-index: 10; margin-top: -20px; border-radius: 20px 20px 0 0; }
+        .reels-title { font-size: 1.5rem; font-weight: 800; color: #fff; margin-bottom: 10px; }
+        .reels-desc { font-size: 0.95rem; color: #ddd; line-height: 1.5; margin-bottom: 20px; }
+        .reels-action-btn { background: #fff; color: #000; border: none; padding: 14px 24px; border-radius: 16px; font-weight: 700; width: 100%; cursor: pointer; margin-bottom: 10px; }
+        .reels-gallery-btn { background: rgba(255,255,255,0.15); color: #fff; border: none; padding: 14px 24px; border-radius: 16px; font-weight: 700; width: 100%; cursor: pointer; }
+
+        /* --- GALLERY MODAL --- */
+        .event-gallery-modal { position: fixed; inset: 0; z-index: 4000; background: #000; display: none; flex-direction: column; transform: translateY(100%); transition: transform 0.3s ease; }
+        .event-gallery-modal.active { transform: translateY(0); }
+        .gallery-header { padding: 20px; padding-top: calc(10px + env(safe-area-inset-top)); display: flex; justify-content: space-between; align-items: center; background: rgba(0,0,0,0.8); backdrop-filter: blur(10px); position: fixed; top: 0; left: 0; width: 100%; z-index: 10; }
+        .gallery-title { font-size: 1.1rem; font-weight: 700; color: #fff; }
+        .gallery-close { font-size: 24px; color: #fff; cursor: pointer; }
+        .gallery-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; padding-top: 80px; padding-bottom: 80px; overflow-y: auto; height: 100%; }
+        .gallery-item { aspect-ratio: 1; background: #222; position: relative; }
+        .gallery-img { width: 100%; height: 100%; object-fit: cover; }
+        .add-photo-btn { position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%); background: #fff; color: #000; font-weight: 700; padding: 12px 24px; border-radius: 30px; border: none; box-shadow: 0 5px 20px rgba(255,255,255,0.2); z-index: 20; cursor: pointer; display: flex; align-items: center; gap: 8px; }
+        input[type="file"] { display:none; }
+
+        /* --- DESKTOP OVERRIDES --- */
+        @media (min-width: 768px) {
+            .party-card-item { flex: 0 0 220px; height: 280px; }
+            .club-circle { flex: 0 0 100px; }
+            .horizontal-scroll { gap: 25px; }
+            .reels-overlay { background: rgba(0, 0, 0, 0.85); backdrop-filter: blur(10px); transform: none; opacity: 0; transition: opacity 0.3s ease; align-items: center; justify-content: center; }
+            .reels-overlay.active { opacity: 1; transform: none; }
+            .reels-content-wrapper { width: 400px; height: 85vh; max-height: 800px; border-radius: 24px; box-shadow: 0 20px 60px rgba(0,0,0,0.6); border: 1px solid rgba(255,255,255,0.1); transform: scale(0.95); transition: transform 0.3s ease; }
+            .reels-overlay.active .reels-content-wrapper { transform: scale(1); }
+            .reels-close-btn { top: 20px; right: 20px; }
+            #page-details { background: rgba(0,0,0,0.85); backdrop-filter: blur(12px); display: flex; align-items: center; justify-content: center; opacity: 0; pointer-events: none; transition: opacity 0.3s ease; }
+            #page-details.active { opacity: 1; pointer-events: all; }
+            .details-content-wrapper { width: 500px; height: 85vh; max-height: 900px; background: #000; border-radius: 24px; overflow-y: auto; overflow-x: hidden; box-shadow: 0 30px 70px rgba(0,0,0,0.7); border: 1px solid rgba(255,255,255,0.1); transform: scale(0.95); transition: transform 0.3s ease; }
+            #page-details.active .details-content-wrapper { transform: scale(1); }
+            .details-header { height: 350px; }
+            .marker-label { display: none !important; }
+            .fl-grid { grid-template-columns: repeat(5, 1fr); }
+            .fl-item { height: 260px; }
+            .fl-circle-grid { grid-template-columns: repeat(6, 1fr); }
+            .event-gallery-modal { width: 400px; height: 85vh; left: 50%; top: 50%; transform: translate(-50%, -50%) scale(0.9); border-radius: 24px; overflow: hidden; }
+            .event-gallery-modal.active { transform: translate(-50%, -50%) scale(1); }
+            .rating-list { padding-bottom: 100px; }
+            .user-rank-sticky { width: 400px; left: 50%; transform: translateX(-50%); bottom: 90px; border-radius: 20px; border: 1px solid rgba(255,255,255,0.1); }
+        }
+    </style>
+</head>
+<body class="">
+
+    <canvas id="ambient-canvas"></canvas>
+
+    <!-- SLIDER STRUCTURE -->
+    <div class="pages-container">
+        <div class="pages-slider" id="pagesSlider">
+
+            <!-- PAGE 1: HOME -->
+            <div class="page home" id="page1">
+                <div class="snap-point" style="top: 0;"></div>
+                <div class="snap-point" style="top: 150px;"></div>
+
+                <div class="glowing-text" id="logo">SNK</div>
+
+                <div class="home-content">
+                    <div class="section-header">
+                        <div class="section-title">Топ клубов</div>
+                        <div class="see-all-btn" onclick="toggleExpand('clubsList', this)">Смотреть все</div>
+                    </div>
+                    <div class="horizontal-scroll" id="clubsList"></div>
+
+                    <div class="section-header">
+                        <div class="section-title">Топ организаторов</div>
+                        <div class="see-all-btn" onclick="toggleExpand('organizersList', this)">Смотреть все</div>
+                    </div>
+                    <div class="horizontal-scroll" id="organizersList"></div>
+
+                    <div class="section-header">
+                        <div class="section-title">Топ концертов</div>
+                        <div class="see-all-btn" onclick="toggleExpand('concertsList', this)">Смотреть все</div>
+                    </div>
+                    <div class="horizontal-scroll" id="concertsList"></div>
+
+                    <div class="section-header">
+                        <div class="section-title">Топ вечеринок</div>
+                        <div class="see-all-btn" onclick="toggleExpand('weekendPartiesList', this)">Смотреть все</div>
+                    </div>
+                    <div class="horizontal-scroll" id="weekendPartiesList"></div>
+
+                    <div class="section-header">
+                        <div class="section-title">Этой недели</div>
+                        <div class="see-all-btn" onclick="toggleExpand('partiesList1', this); toggleExpand('partiesList2', null)">Смотреть все</div>
+                    </div>
+                    <div class="horizontal-scroll" id="partiesList1" style="margin-bottom: 15px;"></div>
+                    <div class="horizontal-scroll" id="partiesList2"></div>
+                </div>
+            </div>
+
+            <!-- PAGE 2: MAP -->
+            <div class="page" id="page2">
+                <div class="map-container content-to-fade" id="map"></div>
+                <div class="location-button content-to-fade"></div>
+                <div class="map-hover-tooltip" id="mapHoverLabel"></div>
+
+                <div class="map-popup-card" id="mapPopup">
+                    <div class="map-popup-close">×</div>
+                    <div class="map-popup-row">
+                        <img src="" class="map-popup-img" id="mapPopupImg">
+                        <div class="map-popup-info">
+                            <div class="map-popup-title" id="mapPopupTitle"></div>
+                            <div class="map-popup-addr" id="mapPopupAddr"></div>
+                        </div>
+                    </div>
+                    <div class="map-popup-desc" id="mapPopupDesc"></div>
+                    <button class="map-popup-btn" id="mapPopupMoreBtn">Подробнее</button>
+                </div>
+
+                <div class="bottom-sheet" id="bottomSheet">
+                    <div class="sheet-header"><div class="sheet-handle"></div></div>
+                    <div class="locations-list"></div>
+                </div>
+            </div>
+
+            <!-- PAGE 3: WALLET -->
+            <div class="page" id="page3">
+                <div class="tickets-container content-to-fade">
+                    <div class="wallet-title">SNK WALLET</div>
+                    <div class="card-stack" id="cardStack">
+                        <div class="stacked-card" data-card-id="3" data-card-name="MILO" data-bonuses="6 985" data-bg-start="#000000" data-bg-end="#FFFFFF"><div class="bank-name">MILO</div><div class="card-type">EVENT</div></div>
+                        <div class="stacked-card" data-card-id="4" data-card-name="ПМ-бар" data-bonuses="3 450" data-bg-start="#000000" data-bg-end="#222222"><div class="bank-name">ПМ-бар</div><div class="card-type">BAR</div></div>
+                        <div class="stacked-card" data-card-id="5" data-card-name="NIKO1560" data-bonuses="1 000" data-bg-start="#000000" data-bg-end="#FFD700"><div class="bank-name">NIKO1560</div><div class="card-type">LOUNGE</div></div>
+                        <div class="stacked-card" data-card-id="6" data-card-name="TITRE" data-bonuses="1 000" data-bg-start="#000000" data-bg-end="#FFFFFF" data-text-color="dark"><div class="bank-name">TITRE</div><div class="card-type">CLUB</div></div>
+                        <div class="stacked-card" data-card-id="7" data-card-name="Гудбай Америка" data-bonuses="1 000" data-bg-start="#FFFFFF" data-bg-end="#EEEEEE" data-text-color="dark"><div class="bank-name">Гудбай Америка</div><div class="card-type">CAFE</div></div>
+                        <div class="stacked-card" data-card-id="8" data-card-name="РУКИ ВВЕРХ" data-bonuses="1 000" data-bg-start="#FFD700" data-bg-end="#FFFF00" data-text-color="dark"><div class="bank-name">РУКИ ВВЕРХ</div><div class="card-type">STAGE</div></div>
+                        <div class="stacked-card" data-card-id="9" data-card-name="ROZAS" data-bonuses="1 000" data-bg-start="#000000" data-bg-end="#FF0000"><div class="bank-name">ROZAS</div><div class="card-type">LOUNGE</div></div>
+                        <div class="stacked-card" data-card-id="2" data-card-name="NEBar" data-bonuses="19 870" data-bg-start="#000000" data-bg-end="#8B0000"><div class="bank-name">NEBar</div><div class="card-type">VIP</div></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- PAGE 4: RATING -->
+            <div class="page" id="page4">
+                <div class="rating-header-bg">
+                    <div class="podium-title">Топ 100</div>
+                    <div class="podium-container" id="ratingPodium"></div>
+                </div>
+                <div class="rating-list" id="ratingList"></div>
+                <div class="user-rank-sticky" id="myRankSticky">
+                    <div class="my-rank-info">
+                        <div class="my-rank-num" id="myRankNum">#42</div>
+                        <img src="https://f.nodacdn.net/660745" class="my-avatar">
+                        <div class="my-details">
+                            <div class="my-name">Вы</div>
+                            <div class="my-score">Рейтинг недели</div>
+                        </div>
+                    </div>
+                    <div class="my-points-display" id="myPoints">4500</div>
+                </div>
+            </div>
+
+            <!-- PAGE 5: PROFILE -->
+            <div class="page" id="page5">
+                <div class="profile-container">
+                    <div class="profile-header">
+                        <div class="profile-avatar-container" id="profileAvatarBtn">
+                            <img src="https://f.nodacdn.net/660745" class="profile-avatar-img" id="profileImg">
+                            <div class="profile-edit-badge">✎</div>
+                        </div>
+                        <div class="profile-name-row">
+                            <div class="profile-name-text" id="profileNameDisplay">Никонов Олег</div>
+                            <div class="profile-edit-name-btn" id="editNameBtn">✎</div>
+                        </div>
+                        <div class="profile-status">Clubber</div>
+                    </div>
+
+                    <div class="wallet-widget" id="profileWalletWidget">
+                        <div class="wallet-info">
+                            <div class="wallet-label">Бонусный баланс</div>
+                            <div class="wallet-amount">35 305</div>
+                        </div>
+                        <div class="wallet-icon-wrap">★</div>
+                    </div>
+
+                    <div class="profile-menu">
+                        <div class="menu-item admin" id="adminPanelBtn">
+                            <div class="menu-left">
+                                <div class="menu-icon">🛡️</div>
+                                <div class="menu-title">Панель администратора</div>
+                            </div>
+                            <div class="menu-right">›</div>
+                        </div>
+                        <div class="menu-item" id="docsBtn">
+                            <div class="menu-left">
+                                <div class="menu-icon">🪪</div>
+                                <div class="menu-title">Мои документы</div>
+                            </div>
+                            <div class="menu-right">›</div>
+                        </div>
+                        <div class="menu-item" id="subBtn">
+                            <div class="menu-left">
+                                <div class="menu-icon">👑</div>
+                                <div class="menu-title">Подписка SNK PRO</div>
+                            </div>
+                            <div class="menu-right highlight">Не активна</div>
+                        </div>
+                        <div class="menu-item" id="settingsBtn">
+                            <div class="menu-left">
+                                <div class="menu-icon">⚙️</div>
+                                <div class="menu-title">Настройки</div>
+                            </div>
+                            <div class="menu-right">›</div>
+                        </div>
+                        <div class="menu-item" id="supportBtn">
+                            <div class="menu-left">
+                                <div class="menu-icon">💬</div>
+                                <div class="menu-title">Поддержка</div>
+                            </div>
+                            <div class="menu-right">›</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- Nav -->
+    <div class="icon-container" id="navBar">
+        <div class="nav-highlight" id="navHighlight"></div>
+        <div class="nav-item active" data-index="0"><img class="icon" src="https://f.nodacdn.net/660741"></div>
+        <div class="nav-item" data-index="1"><img class="icon" src="https://f.nodacdn.net/660742"></div>
+        <div class="nav-item" data-index="2"><img class="icon" src="https://f.nodacdn.net/660744"></div>
+        <div class="nav-item" data-index="3"><img class="icon" src="https://f.nodacdn.net/660743"></div>
+        <div class="nav-item" data-index="4"><img class="icon" src="https://f.nodacdn.net/660745"></div>
+    </div>
+
+    <!-- --- MODALS --- -->
+
+    <!-- Wallet QR Modal -->
+    <div class="modal-overlay" id="walletModal">
+        <div class="modal-content">
+            <div class="modal-close">×</div>
+            <div class="modal-card-name"></div>
+            <div class="modal-qr" id="qrContainer"><img src="" alt="QR" id="modalQrImg"></div>
+            <div style="text-align:center; margin:10px 0; color:#aaa;">Никонов Олег</div>
+            <div class="modal-bonuses"></div>
+            <div style="text-align:center; color:#888; font-size:14px;">Бонусов</div>
+        </div>
+    </div>
+
+    <!-- Admin Panel Modal -->
+    <div class="modal-overlay" id="adminModal">
+        <div class="modal-content admin-modal-content">
+            <div class="modal-close">×</div>
+            <div class="modal-card-name" style="text-align: left; margin-bottom: 15px;">Панель администратора</div>
+            
+            <!-- Tabs -->
+            <div class="admin-tabs">
+                <button class="admin-tab active" data-target="admin-clubs">Топ клубов</button>
+                <button class="admin-tab" data-target="admin-orgs">Топ организаторов</button>
+                <button class="admin-tab" data-target="admin-concerts">Топ концертов</button>
+                <button class="admin-tab" data-target="admin-parties">Топ вечеринок</button>
+                <button class="admin-tab" data-target="admin-week">Топ недели</button>
+            </div>
+
+            <!-- Content Panels -->
+            <div class="admin-panels">
+                
+                <!-- ПАНЕЛЬ: ТОП КЛУБОВ -->
+                <div class="admin-panel active" id="admin-clubs">
+                    <div id="adminClubsActions">
+                        <button class="admin-action-btn" id="btnChooseExisting">Выбрать существующий</button>
+                        <button class="admin-action-btn" id="btnCreateNew">Создать новый</button>
+                    </div>
+                    <div id="adminClubsList" style="display: none;">
+                        <div class="admin-back-btn" onclick="showAdminClubsState('actions')">← Назад</div>
+                        <div id="adminClubsListContainer"></div>
+                    </div>
+                    <div id="adminClubsForm" style="display: none;">
+                        <div class="admin-back-btn" onclick="showAdminClubsState('actions')">← Назад</div>
+                        <h3 id="adminFormTitle" style="margin-bottom: 15px; font-weight: 800;">Редактировать</h3>
+                        <input type="hidden" id="adminClubIndex" value="-1">
+                        
+                        <div class="admin-img-preview" id="adminClubImgPreview" onclick="document.getElementById('adminClubImgInput').click()">
+                            <img src="" id="adminClubImg" style="display:none; width:100%; height:100%; object-fit:cover;">
+                            <span id="adminClubImgPlaceholder" style="color:#aaa; font-weight:600;">+ Фото</span>
+                        </div>
+                        <input type="file" id="adminClubImgInput" style="display:none" accept="image/*">
+                        
+                        <input type="text" class="edit-input" id="adminClubName" placeholder="Название заведения">
+                        <input type="text" class="edit-input" id="adminClubAddress" placeholder="Адрес (например: Белинского, 61)">
+                        <input type="text" class="edit-input" id="adminClubDesc" placeholder="Описание">
+                        
+                        <button class="save-btn" id="adminClubSaveBtn">Сохранить</button>
+                    </div>
+                </div>
+
+                <!-- ПАНЕЛЬ: ТОП ОРГАНИЗАТОРОВ -->
+                <div class="admin-panel" id="admin-orgs">
+                    <div id="adminOrgsActions">
+                        <button class="admin-action-btn" id="btnChooseExistingOrg">Выбрать существующий</button>
+                        <button class="admin-action-btn" id="btnCreateNewOrg">Создать новый</button>
+                    </div>
+                    <div id="adminOrgsList" style="display: none;">
+                        <div class="admin-back-btn" onclick="showAdminOrgsState('actions')">← Назад</div>
+                        <div id="adminOrgsListContainer"></div>
+                    </div>
+                    <div id="adminOrgsForm" style="display: none;">
+                        <div class="admin-back-btn" onclick="showAdminOrgsState('actions')">← Назад</div>
+                        <h3 id="adminOrgFormTitle" style="margin-bottom: 15px; font-weight: 800;">Редактировать</h3>
+                        <input type="hidden" id="adminOrgIndex" value="-1">
+                        
+                        <div class="admin-img-preview" id="adminOrgImgPreview" onclick="document.getElementById('adminOrgImgInput').click()">
+                            <img src="" id="adminOrgImg" style="display:none; width:100%; height:100%; object-fit:cover;">
+                            <span id="adminOrgImgPlaceholder" style="color:#aaa; font-weight:600;">+ Фото</span>
+                        </div>
+                        <input type="file" id="adminOrgImgInput" style="display:none" accept="image/*">
+                        
+                        <input type="text" class="edit-input" id="adminOrgName" placeholder="Название организатора">
+                        <input type="text" class="edit-input" id="adminOrgDesc" placeholder="Описание">
+                        
+                        <button class="save-btn" id="adminOrgSaveBtn">Сохранить</button>
+                    </div>
+                </div>
+
+                <!-- ПАНЕЛЬ: ТОП КОНЦЕРТОВ -->
+                <div class="admin-panel" id="admin-concerts">
+                    <div id="adminConcertsActions">
+                        <button class="admin-action-btn" id="btnChooseExistingConcert">Выбрать существующий</button>
+                        <button class="admin-action-btn" id="btnCreateNewConcert">Создать новый</button>
+                    </div>
+                    <div id="adminConcertsList" style="display: none;">
+                        <div class="admin-back-btn" onclick="showAdminConcertsState('actions')">← Назад</div>
+                        <div id="adminConcertsListContainer"></div>
+                    </div>
+                    <div id="adminConcertsForm" style="display: none;">
+                        <div class="admin-back-btn" onclick="showAdminConcertsState('actions')">← Назад</div>
+                        <h3 id="adminConcertFormTitle" style="margin-bottom: 15px; font-weight: 800;">Редактировать</h3>
+                        <input type="hidden" id="adminConcertIndex" value="-1">
+                        
+                        <div class="admin-img-preview" id="adminConcertImgPreview" onclick="document.getElementById('adminConcertImgInput').click()">
+                            <img src="" id="adminConcertImg" style="display:none; width:100%; height:100%; object-fit:cover;">
+                            <span id="adminConcertImgPlaceholder" style="color:#aaa; font-weight:600;">+ Фото</span>
+                        </div>
+                        <input type="file" id="adminConcertImgInput" style="display:none" accept="image/*">
+                        
+                        <input type="text" class="edit-input" id="adminConcertName" placeholder="Название концерта">
+                        <select class="edit-input" id="adminConcertVenue">
+                            <option value="">Выберите заведение</option>
+                        </select>
+                        <input type="text" class="edit-input" id="adminConcertAddress" placeholder="Адрес">
+                        <input type="date" class="edit-input" id="adminConcertDate">
+                        <input type="time" class="edit-input" id="adminConcertTime">
+                        <input type="text" class="edit-input" id="adminConcertDesc" placeholder="Описание">
+                        
+                        <button class="save-btn" id="adminConcertSaveBtn">Сохранить</button>
+                    </div>
+                </div>
+
+                <!-- ПАНЕЛЬ: ТОП ВЕЧЕРИНОК -->
+                <div class="admin-panel" id="admin-parties">
+                    <div id="adminPartiesActions">
+                        <button class="admin-action-btn" id="btnChooseExistingParty">Выбрать существующий</button>
+                        <button class="admin-action-btn" id="btnCreateNewParty">Создать новый</button>
+                    </div>
+                    <div id="adminPartiesList" style="display: none;">
+                        <div class="admin-back-btn" onclick="showAdminPartiesState('actions')">← Назад</div>
+                        <div id="adminPartiesListContainer"></div>
+                    </div>
+                    <div id="adminPartiesForm" style="display: none;">
+                        <div class="admin-back-btn" onclick="showAdminPartiesState('actions')">← Назад</div>
+                        <h3 id="adminPartyFormTitle" style="margin-bottom: 15px; font-weight: 800;">Редактировать</h3>
+                        <input type="hidden" id="adminPartyIndex" value="-1">
+                        
+                        <div class="admin-img-preview" id="adminPartyImgPreview" onclick="document.getElementById('adminPartyImgInput').click()">
+                            <img src="" id="adminPartyImg" style="display:none; width:100%; height:100%; object-fit:cover;">
+                            <span id="adminPartyImgPlaceholder" style="color:#aaa; font-weight:600;">+ Фото</span>
+                        </div>
+                        <input type="file" id="adminPartyImgInput" style="display:none" accept="image/*">
+                        
+                        <input type="text" class="edit-input" id="adminPartyName" placeholder="Название вечеринки">
+                        <select class="edit-input" id="adminPartyVenue">
+                            <option value="">Выберите заведение</option>
+                        </select>
+                        <input type="text" class="edit-input" id="adminPartyAddress" placeholder="Адрес">
+                        <input type="date" class="edit-input" id="adminPartyDate">
+                        <input type="time" class="edit-input" id="adminPartyTime">
+                        <input type="text" class="edit-input" id="adminPartyDesc" placeholder="Описание">
+                        
+                        <button class="save-btn" id="adminPartySaveBtn">Сохранить</button>
+                    </div>
+                </div>
+
+                <!-- ПАНЕЛЬ: ТОП НЕДЕЛИ -->
+                <div class="admin-panel" id="admin-week">
+                    <div style="margin-bottom: 15px; display: flex; justify-content: space-between; align-items: center;">
+                        <h3 style="font-weight: 800; margin: 0;">Топ недели</h3>
+                        <div style="font-size: 0.85rem; color: #888; font-weight: 600;" id="topWeekCounter">Выбрано: 0 / 10</div>
+                    </div>
+                    <div style="font-size: 0.75rem; color: #aaa; margin-bottom: 15px;">Выберите мероприятия, которые будут выведены на главном экране в разделе "Этой недели". Максимум 10.</div>
+                    
+                    <div id="adminWeekListContainer" style="display:flex; flex-direction:column; gap:10px; max-height: 50vh; overflow-y: auto; margin-bottom: 20px; padding-bottom:10px;">
+                        <!-- Events will be populated here -->
+                    </div>
+                    
+                    <button class="save-btn" id="adminWeekSaveBtn">Сохранить выбор</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Full List Modal -->
+    <div class="full-list-modal" id="fullListModal">
+        <div class="fl-header"><div class="fl-title" id="flTitle">Все</div><div class="fl-close">×</div></div>
+        <div id="flContainer"></div>
+    </div>
+
+    <!-- Docs Modal -->
+    <div class="modal-overlay" id="docsModal">
+        <div class="modal-content" style="width: 90%; max-width: 400px;">
+            <div class="modal-close">×</div>
+            <div class="modal-card-name" style="text-align: left;">Мои документы</div>
+            <div style="font-size: 13px; color: #aaa; margin-bottom: 15px;">Загрузите фото документов, чтобы использовать их для входа.</div>
+            <div class="docs-grid" id="docsGrid">
+                <div class="doc-card" onclick="document.getElementById('docInput').click()">
+                    <div class="doc-placeholder">+</div>
+                    <div class="doc-label">Паспорт / ID</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Subscription Modal -->
+    <div class="modal-overlay" id="subModal">
+        <div class="modal-content" style="width: 95%; max-width: 450px;">
+            <div class="modal-close">×</div>
+            <div class="modal-card-name">SNK PRO</div>
+            <div class="sub-scroll">
+                <div class="sub-card">
+                    <div class="sub-tier-title">Стандарт</div>
+                    <div class="sub-price">199 ₽<span style="font-size:12px; font-weight:400; color:#888;">/мес</span></div>
+                    <div class="sub-desc">• Скидка 5% в барах<br>• Раннее бронирование<br>• Значок профиля</div>
+                    <button class="sub-btn outline" onclick="activateSubscription('Стандарт')">Выбрать</button>
+                </div>
+                <div class="sub-card featured">
+                    <div class="sub-tier-title" style="color:var(--accent-gold);">PRO</div>
+                    <div class="sub-price">499 ₽<span style="font-size:12px; font-weight:400; color:#888;">/мес</span></div>
+                    <div class="sub-desc">• Скидка 10% в барах<br>• Бесплатный вход (1 раз)<br>• Приоритетная поддержка<br>• Золотой значок</div>
+                    <button class="sub-btn gold" onclick="activateSubscription('PRO')">Выбрать</button>
+                </div>
+                <div class="sub-card">
+                    <div class="sub-tier-title" style="color:#fff; text-shadow:0 0 10px rgba(255,255,255,0.5);">ULTIMA</div>
+                    <div class="sub-price">1499 ₽<span style="font-size:12px; font-weight:400; color:#888;">/мес</span></div>
+                    <div class="sub-desc">• Скидка 20% в барах<br>• VIP вход без очереди<br>• Личный менеджер<br>• Доступ к закрытым ивентам</div>
+                    <button class="sub-btn outline" onclick="activateSubscription('ULTIMA')">Выбрать</button>
+                </div>
+            </div>
+            <button class="custom-sub-btn" onclick="alert('В разработке')"><span>✨</span> Создать подписку для себя</button>
+        </div>
+    </div>
+
+    <!-- Settings Modal -->
+    <div class="modal-overlay" id="settingsModal">
+        <div class="modal-content">
+            <div class="modal-close">×</div>
+            <div class="modal-card-name">Настройки</div>
+            <div class="settings-row">
+                <div class="settings-label">Светлая тема</div>
+                <div class="theme-toggle" id="themeToggle"></div>
+            </div>
+            <div class="settings-row" style="border:none; display:block;">
+                <div class="settings-label" style="margin-bottom:10px;">Размер шрифта</div>
+                <div class="font-selector">
+                    <button class="font-btn" data-size="small">A-</button>
+                    <button class="font-btn active" data-size="medium">A</button>
+                    <button class="font-btn" data-size="large">A+</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- SUPPORT HISTORY MODAL -->
+    <div class="modal-overlay" id="supportHistoryModal">
+        <div class="modal-content" style="width: 95%; max-width: 400px; height: 70vh; display: flex; flex-direction: column;">
+            <div class="modal-close">×</div>
+            <div class="modal-card-name">Поддержка</div>
+            <div class="history-list" id="supportHistoryList">
+                <!-- Tickets will be injected here -->
+            </div>
+            <button class="new-ticket-btn" id="newTicketBtn">
+                + Новое обращение
+            </button>
+        </div>
+    </div>
+
+    <!-- SUPPORT CHAT MODAL -->
+    <div class="modal-overlay" id="supportChatModal">
+        <div class="modal-content" style="width: 95%; max-width: 400px; height: 70vh; display: flex; flex-direction: column;">
+            <div class="chat-header-row">
+                <div class="chat-back-btn" id="chatBackBtn">←</div>
+                <div class="chat-title-wrap">
+                    <div style="font-weight:700;" id="chatTitleSubject">Тема обращения</div>
+                    <div class="chat-title-id" id="chatTitleId">#T-0000</div>
+                </div>
+                <div style="width:20px;"></div> <!-- Spacer -->
+            </div>
+            
+            <div class="chat-container">
+                <div class="chat-messages" id="chatMessages">
+                    <!-- Messages will be injected here -->
+                </div>
+                <div class="chat-input-area">
+                    <input type="text" class="chat-input" id="chatInput" placeholder="Введите сообщение...">
+                    <button class="chat-send-btn" id="chatSendBtn">➤</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Edit Name Modal -->
+    <div class="modal-overlay" id="editNameModal">
+        <div class="modal-content">
+            <div class="modal-close">×</div>
+            <div class="modal-card-name">Имя профиля</div>
+            <input type="text" class="edit-input" id="nameInput" value="Никонов Олег">
+            <button class="save-btn" id="saveNameBtn">Сохранить</button>
+        </div>
+    </div>
+
+    <!-- Details Page (Full Screen) -->
+    <div class="page" id="page-details">
+        <div class="details-content-wrapper">
+            <div class="details-header"><img src="" class="details-cover" id="detailsImg"><div class="details-back-btn" id="detailsBack"></div></div>
+            <div class="details-body">
+                <h1 class="details-title" id="detailsTitle">Title</h1>
+                <div class="details-meta"><span class="details-tag">Nightclub</span><span class="details-tag">Music</span></div>
+                <p class="details-desc" id="detailsDesc"></p>
+                <div class="section-title" style="margin-left: 0; margin-top: 20px;">Ближайшие мероприятия</div>
+                <div class="details-events-scroll" id="detailsEventsList"></div>
+                <div class="details-actions"><button class="details-btn btn-book">Забронировать</button><button class="details-btn btn-taxi" onclick="alert('Открываем Яндекс Go...')">Вызвать такси</button></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Reels Modal -->
+    <div class="reels-overlay" id="reelsModal">
+        <div class="reels-content-wrapper">
+            <div class="reels-top-bar">
+                <div class="story-progress" id="storyProgressContainer"></div>
+            </div>
+            <div class="reels-close-btn">×</div>
+
+            <div class="reels-media-container">
+                <div class="reels-tap-area tap-left"></div>
+                <div class="reels-tap-area tap-right"></div>
+                <img src="" class="reels-img" id="reelsImg">
+                <div class="reels-like-container">
+                    <div class="like-btn" id="reelsLikeBtn">♥</div>
+                    <div class="like-count" id="reelsLikeCount">1.2k</div>
+                </div>
+            </div>
+
+            <div class="reels-details-block">
+                <div class="reels-title" id="reelsTitle"></div>
+                <div class="reels-desc" id="reelsDesc"></div>
+                <button class="reels-action-btn" onclick="alert('Открываем Яндекс Go...')">Вызвать такси</button>
+                <button class="reels-gallery-btn" id="openGalleryBtn">Галерея мероприятия</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Event Gallery Modal -->
+    <div class="event-gallery-modal" id="eventGalleryModal">
+        <div class="gallery-header">
+            <div class="gallery-title">Галерея</div>
+            <div class="gallery-close">×</div>
+        </div>
+        <div class="gallery-grid" id="galleryGrid">
+            <div class="gallery-item"><img src="https://f.nodacdn.net/660742" class="gallery-img"></div>
+            <div class="gallery-item"><img src="https://f.nodacdn.net/660742" class="gallery-img"></div>
+            <div class="gallery-item"><img src="https://f.nodacdn.net/660742" class="gallery-img"></div>
+            <div class="gallery-item"><img src="https://f.nodacdn.net/660742" class="gallery-img"></div>
+            <div class="gallery-item"><img src="https://f.nodacdn.net/660742" class="gallery-img"></div>
+        </div>
+        <button class="add-photo-btn" id="addPhotoBtn">
+            <span>📷</span> Добавить фото
+        </button>
+        <input type="file" id="cameraInput" accept="image/*" capture="environment">
+    </div>
+
+    <!-- Hidden Inputs -->
+    <input type="file" id="avatarInput" accept="image/*" style="display:none">
+    <input type="file" id="docInput" accept="image/*" style="display:none">
+
+    <!-- Scripts -->
+    <script src="https://api-maps.yandex.ru/2.1/?apikey=0190a755-7d4d-49ac-80c0-05fa90e4cf68&lang=ru_RU"></script>
+    <script>
+        const canvas = document.getElementById('ambient-canvas');
+        const ctx = canvas.getContext('2d');
+        let particles =[];
+        
+        /* --- AMBIENT ANIMATION --- */
+        function initCanvas() {
+            canvas.width = window.innerWidth; canvas.height = window.innerHeight;
+            particles =[];
+            for(let i=0; i<5; i++) particles.push({
+                x: Math.random()*canvas.width, y: Math.random()*canvas.height,
+                vx: (Math.random()-0.5)*0.5, vy: (Math.random()-0.5)*0.5,
+                r: Math.random()*200+100, c: `rgba(${Math.random()*50+20},${Math.random()*50+20},${Math.random()*100+50},0.1)`
+            });
+        }
+        function animateCanvas() {
+            ctx.clearRect(0,0,canvas.width,canvas.height);
+            particles.forEach(p => {
+                p.x+=p.vx; p.y+=p.vy;
+                if(p.x<0||p.x>canvas.width) p.vx*=-1; if(p.y<0||p.y>canvas.height) p.vy*=-1;
+                const g = ctx.createRadialGradient(p.x,p.y,0,p.x,p.y,p.r);
+                g.addColorStop(0,p.c); g.addColorStop(1,'transparent');
+                ctx.fillStyle=g; ctx.beginPath(); ctx.arc(p.x,p.y,p.r,0,Math.PI*2); ctx.fill();
+            });
+            requestAnimationFrame(animateCanvas);
+        }
+        initCanvas(); animateCanvas(); window.onresize=initCanvas;
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const navItems = document.querySelectorAll('.nav-item');
+            const pagesSlider = document.getElementById('pagesSlider');
+            const navBar = document.getElementById('navBar');
+            const homePage = document.getElementById('page1');
+            const logo = document.getElementById('logo');
+            const homeContent = document.querySelector('.home-content');
+            const bottomSheet = document.getElementById('bottomSheet');
+            const mapBtn = document.querySelector('.location-button');
+            const detailsPage = document.getElementById('page-details');
+
+            let currentPageIndex = 0;
+            let mapInstance = null;
+            let currentMapBarData = null;
+
+            // --- БАЗА ДАННЫХ КЛУБОВ И ОРГАНИЗАТОРОВ ---
+            let locationsData =[
+                { name: "NEBAR", address: "Рождественская, 23", coords:[56.329612, 43.993102], desc: "Бар караоке", img: "https://f.nodacdn.net/660742" },
+                { name: "ROZAS", address: "Зеленский съезд, 10", coords:[56.329505, 43.996407], desc: "Мексиканский бар", img: "https://f.nodacdn.net/660742" },
+                { name: "Milo Concert Hall", address: "Родионова, 4", coords:[56.321854, 44.043522], desc: "Клуб", img: "https://f.nodacdn.net/660742" },
+                { name: "ПМ-бар", address: "Белинского, 61", coords:[56.316260, 44.017544], desc: "Коктейли", img: "https://f.nodacdn.net/660742" },
+                { name: "NIKO1560", address: "Рождественская, 40", coords:[56.327917, 43.984328], desc: "Lounge", img: "https://f.nodacdn.net/660742" },
+                { name: "TITRE", address: "Нижне-Волжская наб., 16", coords:[56.330286, 43.992169], desc: "Club", img: "https://f.nodacdn.net/660742" },
+                { name: "Гудбай Америка", address: "В центре", coords:[56.328549, 43.990888], desc: "Cafe", img: "https://f.nodacdn.net/660742" },
+                { name: "РУКИ ВВЕРХ", address: "Нижне-Волжская наб., 23", coords:[56.327767, 43.982603], desc: "Disco Bar", img: "https://f.nodacdn.net/660742" }
+            ];
+
+            let organizers =[
+                {name: "Org 1", img: "https://f.nodacdn.net/660742", desc: "Организатор 1"},
+                {name: "Org 2", img: "https://f.nodacdn.net/660742", desc: "Организатор 2"},
+                {name: "Org 3", img: "https://f.nodacdn.net/660742", desc: "Организатор 3"},
+                {name: "Org 4", img: "https://f.nodacdn.net/660742", desc: "Организатор 4"}
+            ];
+
+            let typeWriterTimeout;
+            function typeWriterEffect(element, text, speed = 30) {
+                element.innerHTML = ''; element.classList.add('typing-cursor'); clearTimeout(typeWriterTimeout);
+                let i = 0; function type() { if (i < text.length) { element.innerHTML += text.charAt(i); i++; typeWriterTimeout = setTimeout(type, speed); } else { element.classList.remove('typing-cursor'); } }
+                type();
+            }
+
+            // --- БАЗА КОНЦЕРТОВ И ВЕЧЕРИНОК (С ID) ---
+            let concerts = Array.from({length: 5}, (_, i) => ({
+                id: 'C-' + i,
+                title: `Live Concert ${i+1}`,
+                date: "2026-10-12",
+                time: "20:00",
+                venue: locationsData[2].name,
+                address: locationsData[2].address,
+                img: "https://f.nodacdn.net/660742",
+                desc: `Живой звук. Артист номер ${i+1}.`
+            }));
+
+            let weekendParties = Array.from({length: 5}, (_, i) => ({
+                id: 'P-' + i,
+                title: `Weekend Vibes ${i+1}`,
+                date: "2026-10-15",
+                time: "23:00",
+                venue: locationsData[0].name, 
+                address: locationsData[0].address,
+                img: "https://f.nodacdn.net/660742",
+                desc: `Лучшая вечеринка выходных! Номер ${i+1}.`
+            }));
+
+            // Храним ID тех событий, которые выбраны для "Топа недели"
+            // По умолчанию берем первые несколько событий
+            let topOfWeekIds =[...concerts.map(c=>c.id), ...weekendParties.map(p=>p.id)].slice(0, 10);
+
+            // --- ФУНКЦИИ РЕНДЕРЕРА (ОБНОВЛЕНИЯ ДАННЫХ) ---
+            
+            function renderHomeClubs() {
+                const clubsList = document.getElementById('clubsList');
+                clubsList.innerHTML = '';
+                locationsData.forEach(c => {
+                    const el = document.createElement('div'); el.className = 'club-circle'; 
+                    el.innerHTML = `<div class="club-img-wrap"><img src="${c.img}"></div><div class="club-name-label">${c.name}</div>`;
+                    el.onclick = () => openDetailsPage(c.name, c.desc, c.img); 
+                    clubsList.appendChild(el);
+                });
+                initListHighlights('clubsList');
+            }
+
+            function renderHomeOrganizers() {
+                const orgList = document.getElementById('organizersList');
+                orgList.innerHTML = '';
+                organizers.forEach(c => {
+                    const el = document.createElement('div'); el.className = 'club-circle'; 
+                    el.innerHTML = `<div class="club-img-wrap"><img src="${c.img}"></div><div class="club-name-label">${c.name}</div>`;
+                    el.onclick = () => openDetailsPage(c.name, c.desc, c.img); 
+                    orgList.appendChild(el);
+                });
+                initListHighlights('organizersList');
+            }
+
+            function renderHomeConcerts() {
+                const list = document.getElementById('concertsList');
+                list.innerHTML = '';
+                concerts.forEach((c, i) => {
+                    const el = document.createElement('div'); el.className = 'party-card-item'; 
+                    const displayDate = c.date + (c.time ? ' ' + c.time : '');
+                    el.innerHTML = `<img src="${c.img}" class="party-img"><div class="party-overlay"><div class="party-title">${c.title}</div><div class="party-date">${displayDate}</div></div>`;
+                    el.onclick = () => openReelsModal(concerts, i); 
+                    list.appendChild(el);
+                });
+                initListHighlights('concertsList');
+            }
+
+            function renderHomeWeekendParties() {
+                const list = document.getElementById('weekendPartiesList');
+                list.innerHTML = '';
+                weekendParties.forEach((p, i) => {
+                    const el = document.createElement('div'); el.className = 'party-card-item'; 
+                    const displayDate = p.date + (p.time ? ' ' + p.time : '');
+                    el.innerHTML = `<img src="${p.img}" class="party-img"><div class="party-overlay"><div class="party-title">${p.title}</div><div class="party-date">${displayDate}</div></div>`;
+                    el.onclick = () => openReelsModal(weekendParties, i); 
+                    list.appendChild(el);
+                });
+                initListHighlights('weekendPartiesList');
+            }
+
+            // Рендер раздела "Этой недели"
+            function renderHomeTopWeek() {
+                const pList1 = document.getElementById('partiesList1'); 
+                const pList2 = document.getElementById('partiesList2');
+                pList1.innerHTML = '';
+                pList2.innerHTML = '';
+                
+                const allEvents = [...concerts, ...weekendParties];
+                // Выбираем только те, которые сохранены в topOfWeekIds
+                let topEvents = allEvents.filter(ev => topOfWeekIds.includes(ev.id));
+                
+                topEvents.forEach((ev, i) => {
+                    const el = document.createElement('div'); el.className = 'party-card-item'; 
+                    const displayDate = ev.date + (ev.time ? ' ' + ev.time : '');
+                    el.innerHTML = `<img src="${ev.img}" class="party-img"><div class="party-overlay"><div class="party-title">${ev.title}</div><div class="party-date">${displayDate}</div></div>`;
+                    el.onclick = () => openReelsModal(topEvents, i); 
+                    
+                    if (i < 5) pList1.appendChild(el); 
+                    else pList2.appendChild(el);
+                });
+                
+                initListHighlights('partiesList1');
+                initListHighlights('partiesList2');
+            }
+
+            function renderBottomSheet() {
+                const locListContainer = document.querySelector('.locations-list');
+                locListContainer.innerHTML = '';
+                locationsData.forEach((loc, index) => {
+                    const el = document.createElement('div');
+                    el.className = 'loc-card';
+                    el.innerHTML = `<img src="${loc.img}" class="loc-circle-img"><div class="loc-info-side"><div class="loc-name">${loc.name}</div><div class="loc-address">${loc.address}</div><div class="loc-desc">${loc.desc}</div></div><button class="loc-goto-btn">К метке</button>`;
+                    el.onclick = () => openDetailsPage(loc.name, loc.desc, loc.img);
+                    const gotoBtn = el.querySelector('.loc-goto-btn');
+                    gotoBtn.onclick = (e) => {
+                        e.stopPropagation();
+                        if(mapInstance) {
+                            setSheetState(true);
+                            mapInstance.panTo(loc.coords, { duration: 800, flying: true });
+                            const popup = document.getElementById('mapPopup');
+                            document.getElementById('mapPopupImg').src = loc.img;
+                            document.getElementById('mapPopupTitle').innerText = loc.name;
+                            document.getElementById('mapPopupAddr').innerText = loc.address;
+                            currentMapBarData = loc;
+                            popup.classList.add('active');
+                            typeWriterEffect(document.getElementById('mapPopupDesc'), `Это популярное место "${loc.name}". ${loc.desc}.`, 35);
+                        }
+                    };
+                    locListContainer.appendChild(el);
+                });
+            }
+
+            function renderMapMarkers() {
+                if (!mapInstance) return;
+                mapInstance.geoObjects.removeAll();
+                const popup = document.getElementById('mapPopup'); 
+                const pImg = document.getElementById('mapPopupImg'); 
+                const pTitle = document.getElementById('mapPopupTitle'); 
+                const pAddr = document.getElementById('mapPopupAddr'); 
+                const pDesc = document.getElementById('mapPopupDesc'); 
+                const hoverLabel = document.getElementById('mapHoverLabel');
+                
+                locationsData.forEach((bar, index) => {
+                    const placemark = new ymaps.Placemark(bar.coords, { name: bar.name }, { iconLayout: 'MyIconContentLayout', iconShape: { type: 'Circle', coordinates:[0, 0], radius: 14 }, zIndex: 100 });
+                    placemark.events.add('click', (e) => { 
+                        e.get('domEvent').stopPropagation(); 
+                        mapInstance.panTo(bar.coords, { duration: 600, flying: true }); 
+                        currentMapBarData = bar; 
+                        pImg.src = bar.img; 
+                        pTitle.innerText = bar.name; 
+                        pAddr.innerText = bar.address; 
+                        popup.classList.add('active'); 
+                        typeWriterEffect(pDesc, `Это популярное место "${bar.name}". ${bar.desc}.`, 35); 
+                    });
+                    placemark.events.add('mouseenter', () => { hoverLabel.innerText = bar.name; hoverLabel.classList.add('visible'); }); 
+                    placemark.events.add('mouseleave', () => { hoverLabel.classList.remove('visible'); });
+                    mapInstance.geoObjects.add(placemark); 
+                });
+            }
+
+            // --- RATING PAGE DATA ---
+            function initRatingPage() {
+                const podiumContainer = document.getElementById('ratingPodium');
+                const listContainer = document.getElementById('ratingList');
+                const users = Array.from({length: 100}, (_, i) => ({
+                    rank: i + 1,
+                    name: i === 41 ? "Вы (Никонов О.)" : `Пользователь ${i + 1}`,
+                    score: 10000 - (i * 95),
+                    img: "https://f.nodacdn.net/660742"
+                }));
+
+                const podiumOrder = [users[1], users[0], users[2]];
+                const podiumClasses =['second', 'first', 'third'];
+                
+                let podiumHTML = '';
+                podiumOrder.forEach((u, idx) => {
+                    podiumHTML += `
+                        <div class="podium-item ${podiumClasses[idx]}">
+                            <div class="podium-avatar-wrap">
+                                <img src="${u.img}" class="podium-avatar">
+                                <div class="podium-rank">${u.rank}</div>
+                            </div>
+                            <div class="podium-name">${u.name}</div>
+                            <div class="podium-score">${u.score}</div>
+                        </div>
+                    `;
+                });
+                podiumContainer.innerHTML = podiumHTML;
+
+                let listHTML = '';
+                for(let i = 3; i < 100; i++) {
+                    const u = users[i];
+                    listHTML += `
+                        <div class="rank-row">
+                            <div class="rank-num">${u.rank}</div>
+                            <img src="${u.img}" class="rank-img">
+                            <div class="rank-info">
+                                <div class="rank-name">${u.name}</div>
+                                <div class="rank-points">${u.score} очков</div>
+                            </div>
+                            <div class="rank-badge">Clubber</div>
+                        </div>
+                    `;
+                }
+                listContainer.innerHTML = listHTML;
+
+                const myUser = users[41];
+                document.getElementById('myRankNum').innerText = `#${myUser.rank}`;
+                document.getElementById('myPoints').innerText = myUser.score;
+            }
+            initRatingPage();
+
+            // --- PROFILE LOGIC ---
+            
+            const avatarContainer = document.getElementById('profileAvatarBtn');
+            const avatarInput = document.getElementById('avatarInput');
+            const profileImg = document.getElementById('profileImg');
+            avatarContainer.onclick = () => avatarInput.click();
+            avatarInput.onchange = (e) => {
+                const file = e.target.files[0];
+                if (file) {
+                    const reader = new FileReader();
+                    reader.onload = (ev) => { profileImg.src = ev.target.result; };
+                    reader.readAsDataURL(file);
+                }
+            };
+
+            const editNameBtn = document.getElementById('editNameBtn');
+            const editNameModal = document.getElementById('editNameModal');
+            const nameInput = document.getElementById('nameInput');
+            const saveNameBtn = document.getElementById('saveNameBtn');
+            const profileNameDisplay = document.getElementById('profileNameDisplay');
+            editNameBtn.onclick = () => {
+                nameInput.value = profileNameDisplay.innerText;
+                editNameModal.style.display = 'flex';
+                setTimeout(() => editNameModal.classList.add('open'), 10);
+            };
+            saveNameBtn.onclick = () => {
+                profileNameDisplay.innerText = nameInput.value;
+                editNameModal.classList.remove('open');
+                setTimeout(() => editNameModal.style.display = 'none', 300);
+            };
+
+            document.getElementById('profileWalletWidget').onclick = () => setActivePage(2);
+
+            const docsBtn = document.getElementById('docsBtn');
+            const docsModal = document.getElementById('docsModal');
+            const docInput = document.getElementById('docInput');
+            const docsGrid = document.getElementById('docsGrid');
+            docsBtn.onclick = () => {
+                docsModal.style.display = 'flex';
+                setTimeout(() => docsModal.classList.add('open'), 10);
+            };
+            docInput.onchange = (e) => {
+                const file = e.target.files[0];
+                if (file) {
+                    const reader = new FileReader();
+                    reader.onload = (ev) => {
+                        const div = document.createElement('div'); div.className = 'doc-card has-img';
+                        div.innerHTML = `<img src="${ev.target.result}"><div class="doc-label">Документ</div>`;
+                        docsGrid.prepend(div);
+                    };
+                    reader.readAsDataURL(file);
+                }
+            };
+
+            const subBtn = document.getElementById('subBtn');
+            const subModal = document.getElementById('subModal');
+            subBtn.onclick = () => {
+                subModal.style.display = 'flex';
+                setTimeout(() => subModal.classList.add('open'), 10);
+            };
+
+            window.activateSubscription = function(plan) {
+                const statusLabel = document.querySelector('#subBtn .menu-right.highlight');
+                if (statusLabel) {
+                    statusLabel.innerText = plan + ' Активна';
+                    statusLabel.style.color = '#34c759';
+                }
+                const sm = document.getElementById('subModal');
+                sm.classList.remove('open');
+                setTimeout(() => sm.style.display = 'none', 300);
+                if (navigator.vibrate) navigator.vibrate([50, 30, 50]);
+            };
+
+            const settingsBtn = document.getElementById('settingsBtn');
+            const settingsModal = document.getElementById('settingsModal');
+            const themeToggle = document.getElementById('themeToggle');
+            const fontBtns = document.querySelectorAll('.font-btn');
+            settingsBtn.onclick = () => {
+                settingsModal.style.display = 'flex';
+                setTimeout(() => settingsModal.classList.add('open'), 10);
+            };
+            themeToggle.onclick = () => {
+                themeToggle.classList.toggle('active');
+                document.body.classList.toggle('light-theme');
+            };
+            fontBtns.forEach(btn => {
+                btn.onclick = () => {
+                    fontBtns.forEach(b => b.classList.remove('active'));
+                    btn.classList.add('active');
+                    const size = btn.dataset.size;
+                    document.documentElement.classList.remove('fs-small', 'fs-medium', 'fs-large');
+                    if (size === 'small') document.documentElement.classList.add('fs-small');
+                    if (size === 'medium') document.documentElement.classList.add('fs-medium');
+                    if (size === 'large') document.documentElement.classList.add('fs-large');
+                };
+            });
+
+            // --- ADMIN PANEL LOGIC ---
+            const adminBtn = document.getElementById('adminPanelBtn');
+            const adminModal = document.getElementById('adminModal');
+            const adminTabs = document.querySelectorAll('.admin-tab');
+            const adminPanels = document.querySelectorAll('.admin-panel');
+
+            // Открытие окна Администратора
+            adminBtn.onclick = () => {
+                adminModal.style.display = 'flex';
+                setTimeout(() => adminModal.classList.add('open'), 10);
+            };
+
+            let tempTopOfWeekIds = [...topOfWeekIds];
+
+            // Переключение вкладок
+            adminTabs.forEach(tab => {
+                tab.onclick = () => {
+                    adminTabs.forEach(t => t.classList.remove('active'));
+                    adminPanels.forEach(p => p.classList.remove('active'));
+
+                    tab.classList.add('active');
+                    const targetId = tab.getAttribute('data-target');
+                    document.getElementById(targetId).classList.add('active');
+
+                    // Если открываем топ недели, перерисовываем список выбора
+                    if(targetId === 'admin-week') {
+                        tempTopOfWeekIds = [...topOfWeekIds];
+                        renderAdminWeekList();
+                    }
+                };
+            });
+
+            // --------------------------------------------------
+            // ЛОГИКА ВКЛАДКИ "ТОП КЛУБОВ"
+            // --------------------------------------------------
+            const stateActions = document.getElementById('adminClubsActions');
+            const stateList = document.getElementById('adminClubsList');
+            const stateForm = document.getElementById('adminClubsForm');
+
+            window.showAdminClubsState = function(state) {
+                stateActions.style.display = 'none';
+                stateList.style.display = 'none';
+                stateForm.style.display = 'none';
+                
+                if (state === 'actions') stateActions.style.display = 'block';
+                if (state === 'list') {
+                    stateList.style.display = 'block';
+                    renderAdminClubsList();
+                }
+                if (state === 'form') stateForm.style.display = 'block';
+            }
+
+            document.getElementById('btnChooseExisting').onclick = () => showAdminClubsState('list');
+            document.getElementById('btnCreateNew').onclick = () => openAdminClubForm(-1);
+
+            function renderAdminClubsList() {
+                const container = document.getElementById('adminClubsListContainer');
+                container.innerHTML = '';
+                locationsData.forEach((loc, index) => {
+                    const div = document.createElement('div');
+                    div.className = 'admin-list-item';
+                    div.innerHTML = `<img src="${loc.img}"> <div><b>${loc.name}</b><br><small style="color:#888">${loc.address}</small></div>`;
+                    div.onclick = () => openAdminClubForm(index);
+                    container.appendChild(div);
+                });
+            }
+
+            let currentAdminClubImage = '';
+
+            function openAdminClubForm(index) {
+                showAdminClubsState('form');
+                document.getElementById('adminClubIndex').value = index;
+                const imgEl = document.getElementById('adminClubImg');
+                const placeholder = document.getElementById('adminClubImgPlaceholder');
+                
+                if (index >= 0) {
+                    document.getElementById('adminFormTitle').innerText = 'Редактировать заведение';
+                    const loc = locationsData[index];
+                    document.getElementById('adminClubName').value = loc.name;
+                    document.getElementById('adminClubAddress').value = loc.address;
+                    document.getElementById('adminClubDesc').value = loc.desc;
+                    currentAdminClubImage = loc.img;
+                    imgEl.src = loc.img;
+                    imgEl.style.display = 'block';
+                    placeholder.style.display = 'none';
+                } else {
+                    document.getElementById('adminFormTitle').innerText = 'Новое заведение';
+                    document.getElementById('adminClubName').value = '';
+                    document.getElementById('adminClubAddress').value = '';
+                    document.getElementById('adminClubDesc').value = '';
+                    currentAdminClubImage = '';
+                    imgEl.src = '';
+                    imgEl.style.display = 'none';
+                    placeholder.style.display = 'block';
+                }
+            }
+
+            document.getElementById('adminClubImgInput').onchange = (e) => {
+                const file = e.target.files[0];
+                if (file) {
+                    const reader = new FileReader();
+                    reader.onload = (ev) => {
+                        currentAdminClubImage = ev.target.result;
+                        const imgEl = document.getElementById('adminClubImg');
+                        imgEl.src = currentAdminClubImage;
+                        imgEl.style.display = 'block';
+                        document.getElementById('adminClubImgPlaceholder').style.display = 'none';
+                    };
+                    reader.readAsDataURL(file);
+                }
+            };
+
+            document.getElementById('adminClubSaveBtn').onclick = () => {
+                const index = parseInt(document.getElementById('adminClubIndex').value);
+                const name = document.getElementById('adminClubName').value.trim();
+                const addr = document.getElementById('adminClubAddress').value.trim();
+                const desc = document.getElementById('adminClubDesc').value.trim();
+                const img = currentAdminClubImage || 'https://f.nodacdn.net/660742';
+
+                if (!name || !addr) return alert("Введите название и адрес");
+
+                const originalBtnText = document.getElementById('adminClubSaveBtn').innerText;
+                document.getElementById('adminClubSaveBtn').innerText = 'Сохранение...';
+
+                const finishSaving = (coords) => {
+                    if (index >= 0) {
+                        locationsData[index].name = name;
+                        locationsData[index].address = addr;
+                        locationsData[index].desc = desc;
+                        locationsData[index].img = img;
+                        locationsData[index].coords = coords;
+                    } else {
+                        locationsData.unshift({
+                            name: name,
+                            address: addr,
+                            desc: desc,
+                            img: img,
+                            coords: coords
+                        });
+                    }
+
+                    renderHomeClubs();
+                    renderBottomSheet();
+                    renderMapMarkers();
+
+                    document.getElementById('adminClubSaveBtn').innerText = originalBtnText;
+                    showAdminClubsState('actions');
+                    alert('Заведение успешно сохранено!');
+                };
+
+                if (typeof ymaps !== 'undefined' && ymaps.geocode) {
+                    ymaps.geocode("Нижний Новгород, " + addr).then(res => {
+                        const geoObj = res.geoObjects.get(0);
+                        let coords =[56.3287, 43.9956];
+                        if (geoObj) {
+                            coords = geoObj.geometry.getCoordinates();
+                        }
+                        finishSaving(coords);
+                    }).catch(() => {
+                        finishSaving([56.3287, 43.9956]); 
+                    });
+                } else {
+                    finishSaving([56.3287, 43.9956]);
+                }
+            };
+
+
+            // --------------------------------------------------
+            // ЛОГИКА ВКЛАДКИ "ТОП ОРГАНИЗАТОРОВ"
+            // --------------------------------------------------
+            const stateOrgActions = document.getElementById('adminOrgsActions');
+            const stateOrgList = document.getElementById('adminOrgsList');
+            const stateOrgForm = document.getElementById('adminOrgsForm');
+
+            window.showAdminOrgsState = function(state) {
+                stateOrgActions.style.display = 'none';
+                stateOrgList.style.display = 'none';
+                stateOrgForm.style.display = 'none';
+                
+                if (state === 'actions') stateOrgActions.style.display = 'block';
+                if (state === 'list') {
+                    stateOrgList.style.display = 'block';
+                    renderAdminOrgsList();
+                }
+                if (state === 'form') stateOrgForm.style.display = 'block';
+            }
+
+            document.getElementById('btnChooseExistingOrg').onclick = () => showAdminOrgsState('list');
+            document.getElementById('btnCreateNewOrg').onclick = () => openAdminOrgForm(-1);
+
+            function renderAdminOrgsList() {
+                const container = document.getElementById('adminOrgsListContainer');
+                container.innerHTML = '';
+                organizers.forEach((org, index) => {
+                    const div = document.createElement('div');
+                    div.className = 'admin-list-item';
+                    div.innerHTML = `<img src="${org.img}"> <div><b>${org.name}</b></div>`;
+                    div.onclick = () => openAdminOrgForm(index);
+                    container.appendChild(div);
+                });
+            }
+
+            let currentAdminOrgImage = '';
+
+            function openAdminOrgForm(index) {
+                showAdminOrgsState('form');
+                document.getElementById('adminOrgIndex').value = index;
+                const imgEl = document.getElementById('adminOrgImg');
+                const placeholder = document.getElementById('adminOrgImgPlaceholder');
+                
+                if (index >= 0) {
+                    document.getElementById('adminOrgFormTitle').innerText = 'Редактировать организатора';
+                    const org = organizers[index];
+                    document.getElementById('adminOrgName').value = org.name;
+                    document.getElementById('adminOrgDesc').value = org.desc;
+                    currentAdminOrgImage = org.img;
+                    imgEl.src = org.img;
+                    imgEl.style.display = 'block';
+                    placeholder.style.display = 'none';
+                } else {
+                    document.getElementById('adminOrgFormTitle').innerText = 'Новый организатор';
+                    document.getElementById('adminOrgName').value = '';
+                    document.getElementById('adminOrgDesc').value = '';
+                    currentAdminOrgImage = '';
+                    imgEl.src = '';
+                    imgEl.style.display = 'none';
+                    placeholder.style.display = 'block';
+                }
+            }
+
+            document.getElementById('adminOrgImgInput').onchange = (e) => {
+                const file = e.target.files[0];
+                if (file) {
+                    const reader = new FileReader();
+                    reader.onload = (ev) => {
+                        currentAdminOrgImage = ev.target.result;
+                        const imgEl = document.getElementById('adminOrgImg');
+                        imgEl.src = currentAdminOrgImage;
+                        imgEl.style.display = 'block';
+                        document.getElementById('adminOrgImgPlaceholder').style.display = 'none';
+                    };
+                    reader.readAsDataURL(file);
+                }
+            };
+
+            document.getElementById('adminOrgSaveBtn').onclick = () => {
+                const index = parseInt(document.getElementById('adminOrgIndex').value);
+                const name = document.getElementById('adminOrgName').value.trim();
+                const desc = document.getElementById('adminOrgDesc').value.trim();
+                const img = currentAdminOrgImage || 'https://f.nodacdn.net/660742'; 
+
+                if (!name) return alert("Введите название организатора");
+
+                if (index >= 0) {
+                    organizers[index].name = name;
+                    organizers[index].desc = desc;
+                    organizers[index].img = img;
+                } else {
+                    organizers.unshift({
+                        name: name,
+                        desc: desc,
+                        img: img
+                    });
+                }
+
+                renderHomeOrganizers();
+                showAdminOrgsState('actions');
+                alert('Организатор успешно сохранен!');
+            };
+
+
+            // --------------------------------------------------
+            // ЛОГИКА ВКЛАДКИ "ТОП КОНЦЕРТОВ"
+            // --------------------------------------------------
+            const stateConcertActions = document.getElementById('adminConcertsActions');
+            const stateConcertList = document.getElementById('adminConcertsList');
+            const stateConcertForm = document.getElementById('adminConcertsForm');
+
+            window.showAdminConcertsState = function(state) {
+                stateConcertActions.style.display = 'none';
+                stateConcertList.style.display = 'none';
+                stateConcertForm.style.display = 'none';
+                
+                if (state === 'actions') stateConcertActions.style.display = 'block';
+                if (state === 'list') {
+                    stateConcertList.style.display = 'block';
+                    renderAdminConcertsList();
+                }
+                if (state === 'form') stateConcertForm.style.display = 'block';
+            }
+
+            document.getElementById('btnChooseExistingConcert').onclick = () => showAdminConcertsState('list');
+            document.getElementById('btnCreateNewConcert').onclick = () => openAdminConcertForm(-1);
+
+            function renderAdminConcertsList() {
+                const container = document.getElementById('adminConcertsListContainer');
+                container.innerHTML = '';
+                concerts.forEach((c, index) => {
+                    const div = document.createElement('div');
+                    div.className = 'admin-list-item';
+                    div.innerHTML = `<img src="${c.img}"> <div><b>${c.title}</b><br><small style="color:#888">${c.venue} | ${c.date} ${c.time}</small></div>`;
+                    div.onclick = () => openAdminConcertForm(index);
+                    container.appendChild(div);
+                });
+            }
+
+            let currentAdminConcertImage = '';
+
+            function openAdminConcertForm(index) {
+                showAdminConcertsState('form');
+                document.getElementById('adminConcertIndex').value = index;
+                const imgEl = document.getElementById('adminConcertImg');
+                const placeholder = document.getElementById('adminConcertImgPlaceholder');
+                
+                const venueSelect = document.getElementById('adminConcertVenue');
+                venueSelect.innerHTML = '<option value="">Выберите заведение</option>';
+                locationsData.forEach(loc => {
+                    venueSelect.innerHTML += `<option value="${loc.name}">${loc.name}</option>`;
+                });
+
+                if (index >= 0) {
+                    document.getElementById('adminConcertFormTitle').innerText = 'Редактировать концерт';
+                    const c = concerts[index];
+                    document.getElementById('adminConcertName').value = c.title;
+                    venueSelect.value = c.venue;
+                    document.getElementById('adminConcertAddress').value = c.address;
+                    document.getElementById('adminConcertDate').value = c.date;
+                    document.getElementById('adminConcertTime').value = c.time;
+                    document.getElementById('adminConcertDesc').value = c.desc;
+                    currentAdminConcertImage = c.img;
+                    imgEl.src = c.img;
+                    imgEl.style.display = 'block';
+                    placeholder.style.display = 'none';
+                } else {
+                    document.getElementById('adminConcertFormTitle').innerText = 'Новый концерт';
+                    document.getElementById('adminConcertName').value = '';
+                    venueSelect.value = '';
+                    document.getElementById('adminConcertAddress').value = '';
+                    document.getElementById('adminConcertDate').value = '';
+                    document.getElementById('adminConcertTime').value = '';
+                    document.getElementById('adminConcertDesc').value = '';
+                    currentAdminConcertImage = '';
+                    imgEl.src = '';
+                    imgEl.style.display = 'none';
+                    placeholder.style.display = 'block';
+                }
+            }
+
+            document.getElementById('adminConcertVenue').onchange = (e) => {
+                const selected = locationsData.find(loc => loc.name === e.target.value);
+                if (selected) document.getElementById('adminConcertAddress').value = selected.address;
+            };
+
+            document.getElementById('adminConcertImgInput').onchange = (e) => {
+                const file = e.target.files[0];
+                if (file) {
+                    const reader = new FileReader();
+                    reader.onload = (ev) => {
+                        currentAdminConcertImage = ev.target.result;
+                        const imgEl = document.getElementById('adminConcertImg');
+                        imgEl.src = currentAdminConcertImage;
+                        imgEl.style.display = 'block';
+                        document.getElementById('adminConcertImgPlaceholder').style.display = 'none';
+                    };
+                    reader.readAsDataURL(file);
+                }
+            };
+
+            document.getElementById('adminConcertSaveBtn').onclick = () => {
+                const index = parseInt(document.getElementById('adminConcertIndex').value);
+                const title = document.getElementById('adminConcertName').value.trim();
+                const venue = document.getElementById('adminConcertVenue').value;
+                const address = document.getElementById('adminConcertAddress').value.trim();
+                const date = document.getElementById('adminConcertDate').value;
+                const time = document.getElementById('adminConcertTime').value;
+                const desc = document.getElementById('adminConcertDesc').value.trim();
+                const img = currentAdminConcertImage || 'https://f.nodacdn.net/660742';
+
+                if (!title) return alert("Введите название концерта");
+                if (!venue) return alert("Выберите заведение");
+
+                if (index >= 0) {
+                    concerts[index].title = title;
+                    concerts[index].venue = venue;
+                    concerts[index].address = address;
+                    concerts[index].date = date;
+                    concerts[index].time = time;
+                    concerts[index].desc = desc;
+                    concerts[index].img = img;
+                } else {
+                    concerts.unshift({
+                        id: 'C-' + Date.now(),
+                        title: title,
+                        venue: venue,
+                        address: address,
+                        date: date,
+                        time: time,
+                        desc: desc,
+                        img: img
+                    });
+                }
+
+                renderHomeConcerts();
+                renderHomeTopWeek(); // Refresh top week if modified
+                showAdminConcertsState('actions');
+                alert('Концерт успешно сохранен!');
+            };
+
+
+            // --------------------------------------------------
+            // ЛОГИКА ВКЛАДКИ "ТОП ВЕЧЕРИНОК"
+            // --------------------------------------------------
+            const statePartyActions = document.getElementById('adminPartiesActions');
+            const statePartyList = document.getElementById('adminPartiesList');
+            const statePartyForm = document.getElementById('adminPartiesForm');
+
+            window.showAdminPartiesState = function(state) {
+                statePartyActions.style.display = 'none';
+                statePartyList.style.display = 'none';
+                statePartyForm.style.display = 'none';
+                
+                if (state === 'actions') statePartyActions.style.display = 'block';
+                if (state === 'list') {
+                    statePartyList.style.display = 'block';
+                    renderAdminPartiesList();
+                }
+                if (state === 'form') statePartyForm.style.display = 'block';
+            }
+
+            document.getElementById('btnChooseExistingParty').onclick = () => showAdminPartiesState('list');
+            document.getElementById('btnCreateNewParty').onclick = () => openAdminPartyForm(-1);
+
+            function renderAdminPartiesList() {
+                const container = document.getElementById('adminPartiesListContainer');
+                container.innerHTML = '';
+                weekendParties.forEach((p, index) => {
+                    const div = document.createElement('div');
+                    div.className = 'admin-list-item';
+                    div.innerHTML = `<img src="${p.img}"> <div><b>${p.title}</b><br><small style="color:#888">${p.venue} | ${p.date} ${p.time}</small></div>`;
+                    div.onclick = () => openAdminPartyForm(index);
+                    container.appendChild(div);
+                });
+            }
+
+            let currentAdminPartyImage = '';
+
+            function openAdminPartyForm(index) {
+                showAdminPartiesState('form');
+                document.getElementById('adminPartyIndex').value = index;
+                const imgEl = document.getElementById('adminPartyImg');
+                const placeholder = document.getElementById('adminPartyImgPlaceholder');
+                
+                const venueSelect = document.getElementById('adminPartyVenue');
+                venueSelect.innerHTML = '<option value="">Выберите заведение</option>';
+                locationsData.forEach(loc => {
+                    venueSelect.innerHTML += `<option value="${loc.name}">${loc.name}</option>`;
+                });
+
+                if (index >= 0) {
+                    document.getElementById('adminPartyFormTitle').innerText = 'Редактировать вечеринку';
+                    const p = weekendParties[index];
+                    document.getElementById('adminPartyName').value = p.title;
+                    venueSelect.value = p.venue;
+                    document.getElementById('adminPartyAddress').value = p.address;
+                    document.getElementById('adminPartyDate').value = p.date;
+                    document.getElementById('adminPartyTime').value = p.time;
+                    document.getElementById('adminPartyDesc').value = p.desc;
+                    currentAdminPartyImage = p.img;
+                    imgEl.src = p.img;
+                    imgEl.style.display = 'block';
+                    placeholder.style.display = 'none';
+                } else {
+                    document.getElementById('adminPartyFormTitle').innerText = 'Новая вечеринка';
+                    document.getElementById('adminPartyName').value = '';
+                    venueSelect.value = '';
+                    document.getElementById('adminPartyAddress').value = '';
+                    document.getElementById('adminPartyDate').value = '';
+                    document.getElementById('adminPartyTime').value = '';
+                    document.getElementById('adminPartyDesc').value = '';
+                    currentAdminPartyImage = '';
+                    imgEl.src = '';
+                    imgEl.style.display = 'none';
+                    placeholder.style.display = 'block';
+                }
+            }
+
+            document.getElementById('adminPartyVenue').onchange = (e) => {
+                const selected = locationsData.find(loc => loc.name === e.target.value);
+                if (selected) document.getElementById('adminPartyAddress').value = selected.address;
+            };
+
+            document.getElementById('adminPartyImgInput').onchange = (e) => {
+                const file = e.target.files[0];
+                if (file) {
+                    const reader = new FileReader();
+                    reader.onload = (ev) => {
+                        currentAdminPartyImage = ev.target.result;
+                        const imgEl = document.getElementById('adminPartyImg');
+                        imgEl.src = currentAdminPartyImage;
+                        imgEl.style.display = 'block';
+                        document.getElementById('adminPartyImgPlaceholder').style.display = 'none';
+                    };
+                    reader.readAsDataURL(file);
+                }
+            };
+
+            document.getElementById('adminPartySaveBtn').onclick = () => {
+                const index = parseInt(document.getElementById('adminPartyIndex').value);
+                const title = document.getElementById('adminPartyName').value.trim();
+                const venue = document.getElementById('adminPartyVenue').value;
+                const address = document.getElementById('adminPartyAddress').value.trim();
+                const date = document.getElementById('adminPartyDate').value;
+                const time = document.getElementById('adminPartyTime').value;
+                const desc = document.getElementById('adminPartyDesc').value.trim();
+                const img = currentAdminPartyImage || 'https://f.nodacdn.net/660742';
+
+                if (!title) return alert("Введите название вечеринки");
+                if (!venue) return alert("Выберите заведение");
+
+                if (index >= 0) {
+                    weekendParties[index].title = title;
+                    weekendParties[index].venue = venue;
+                    weekendParties[index].address = address;
+                    weekendParties[index].date = date;
+                    weekendParties[index].time = time;
+                    weekendParties[index].desc = desc;
+                    weekendParties[index].img = img;
+                } else {
+                    weekendParties.unshift({
+                        id: 'P-' + Date.now(),
+                        title: title,
+                        venue: venue,
+                        address: address,
+                        date: date,
+                        time: time,
+                        desc: desc,
+                        img: img
+                    });
+                }
+
+                renderHomeWeekendParties();
+                renderHomeTopWeek(); // Refresh top week if modified
+                showAdminPartiesState('actions');
+                alert('Вечеринка успешно сохранена!');
+            };
+
+
+            // --------------------------------------------------
+            // ЛОГИКА ВКЛАДКИ "ТОП НЕДЕЛИ"
+            // --------------------------------------------------
+
+            function renderAdminWeekList() {
+                const container = document.getElementById('adminWeekListContainer');
+                container.innerHTML = '';
+                const counter = document.getElementById('topWeekCounter');
+                const allEvents = [...concerts, ...weekendParties];
+
+                // Удаляем из временного массива ID тех событий, которые уже могли быть удалены
+                tempTopOfWeekIds = tempTopOfWeekIds.filter(id => allEvents.some(ev => ev.id === id));
+                
+                const updateCounter = () => {
+                    counter.innerText = `Выбрано: ${tempTopOfWeekIds.length} / 10`;
+                    counter.style.color = tempTopOfWeekIds.length === 10 ? 'var(--accent-gold)' : '#888';
+                };
+
+                allEvents.forEach(ev => {
+                    const div = document.createElement('div');
+                    div.className = 'admin-list-item';
+                    div.style.justifyContent = 'space-between';
+                    
+                    const isChecked = tempTopOfWeekIds.includes(ev.id);
+                    
+                    div.innerHTML = `
+                        <div style="display:flex; align-items:center; gap:10px; overflow:hidden;">
+                            <img src="${ev.img}" style="flex-shrink:0;"> 
+                            <div style="overflow:hidden;">
+                                <b style="white-space:nowrap; text-overflow:ellipsis; overflow:hidden; display:block;">${ev.title}</b>
+                                <small style="color:#888">${ev.venue}</small>
+                            </div>
+                        </div>
+                        <input type="checkbox" class="admin-checkbox" ${isChecked ? 'checked' : ''}>
+                    `;
+                    
+                    const checkbox = div.querySelector('input');
+                    
+                    div.onclick = (e) => {
+                        // Если клик не по чекбоксу напрямую, переключаем его
+                        if (e.target !== checkbox) checkbox.checked = !checkbox.checked;
+                        
+                        if (checkbox.checked) {
+                            if (tempTopOfWeekIds.length >= 10) {
+                                alert('Вы не можете добавить больше 10 мероприятий в Топ недели!');
+                                checkbox.checked = false;
+                            } else {
+                                tempTopOfWeekIds.push(ev.id);
+                            }
+                        } else {
+                            tempTopOfWeekIds = tempTopOfWeekIds.filter(id => id !== ev.id);
+                        }
+                        updateCounter();
+                    };
+                    
+                    container.appendChild(div);
+                });
+                
+                updateCounter();
+            }
+
+            document.getElementById('adminWeekSaveBtn').onclick = () => {
+                topOfWeekIds = [...tempTopOfWeekIds];
+                renderHomeTopWeek();
+                alert('Топ недели успешно обновлен!');
+            };
+
+
+            // --- SUPPORT SYSTEM (TICKETS & CHAT) ---
+            const supportBtn = document.getElementById('supportBtn');
+            const supportHistoryModal = document.getElementById('supportHistoryModal');
+            const supportHistoryList = document.getElementById('supportHistoryList');
+            const newTicketBtn = document.getElementById('newTicketBtn');
+            const supportChatModal = document.getElementById('supportChatModal');
+            const chatMessages = document.getElementById('chatMessages');
+            const chatInput = document.getElementById('chatInput');
+            const chatSendBtn = document.getElementById('chatSendBtn');
+            const chatBackBtn = document.getElementById('chatBackBtn');
+            const chatTitleId = document.getElementById('chatTitleId');
+            const chatTitleSubject = document.getElementById('chatTitleSubject');
+
+            let tickets =[
+                {
+                    id: 'T-4921', status: 'closed', subject: 'Проблема с оплатой', date: '10.10.2023',
+                    messages:[{ text: 'Здравствуйте! Я SNK Бот. Чем могу помочь?', isUser: false }, { text: 'Не прошла оплата за билет', isUser: true }, { text: 'Ваше обращение принято. Оператор проверил транзакцию. Средства возвращены.', isUser: false }]
+                },
+                {
+                    id: 'T-5032', status: 'open', subject: 'Бронь стола', date: 'Вчера',
+                    messages:[{ text: 'Здравствуйте! Я SNK Бот. Чем могу помочь?', isUser: false }, { text: 'Хочу забронировать стол в NEBAR', isUser: true }, { text: 'Уточните дату и количество персон.', isUser: false }]
+                }
+            ];
+            let activeTicketId = null;
+            const generateIdT = () => 'T-' + Math.floor(1000 + Math.random() * 9000);
+
+            function renderSupportHistory() {
+                supportHistoryList.innerHTML = '';
+                if (tickets.length === 0) supportHistoryList.innerHTML = '<div style="text-align:center; color:#888; margin-top:20px;">У вас пока нет обращений</div>';
+                tickets.forEach(t => {
+                    const card = document.createElement('div'); card.className = 'ticket-card';
+                    card.innerHTML = `<div class="ticket-header"><span class="ticket-id">#${t.id}</span><span class="ticket-status ${t.status}">${t.status === 'open' ? 'Открыт' : 'Закрыт'}</span></div><div class="ticket-subject">${t.subject}</div><div class="ticket-date">${t.date}</div>`;
+                    card.onclick = () => openChat(t.id); supportHistoryList.prepend(card);
+                });
+            }
+
+            supportBtn.onclick = () => { renderSupportHistory(); supportHistoryModal.style.display = 'flex'; setTimeout(() => supportHistoryModal.classList.add('open'), 10); };
+            function openChat(ticketId) {
+                activeTicketId = ticketId; const ticket = tickets.find(t => t.id === ticketId);
+                chatTitleId.innerText = '#' + ticket.id; chatTitleSubject.innerText = ticket.subject;
+                supportHistoryModal.classList.remove('open'); setTimeout(() => supportHistoryModal.style.display = 'none', 300);
+                chatMessages.innerHTML = ''; ticket.messages.forEach(msg => { addMessageUI(msg.text, msg.isUser); });
+                supportChatModal.style.display = 'flex'; setTimeout(() => supportChatModal.classList.add('open'), 10);
+            }
+
+            newTicketBtn.onclick = () => {
+                const newId = generateIdT(); const today = new Date().toLocaleDateString('ru-RU', {day:'2-digit', month:'2-digit'});
+                tickets.push({ id: newId, status: 'open', subject: 'Новое обращение', date: today, messages:[{ text: 'Здравствуйте! Я SNK Бот. Опишите вашу проблему, и оператор скоро ответит.', isUser: false }]});
+                openChat(newId);
+            };
+
+            chatBackBtn.onclick = () => {
+                supportChatModal.classList.remove('open');
+                setTimeout(() => { supportChatModal.style.display = 'none'; renderSupportHistory(); supportHistoryModal.style.display = 'flex'; setTimeout(() => supportHistoryModal.classList.add('open'), 10); }, 300);
+            };
+
+            function addMessageUI(text, isUser) {
+                const msg = document.createElement('div'); msg.className = `chat-msg ${isUser ? 'user-msg' : 'bot-msg'}`; msg.innerText = text;
+                chatMessages.appendChild(msg); chatMessages.scrollTop = chatMessages.scrollHeight;
+            }
+
+            function handleSend() {
+                const text = chatInput.value.trim(); if (!text || !activeTicketId) return;
+                addMessageUI(text, true);
+                const ticket = tickets.find(t => t.id === activeTicketId); ticket.messages.push({ text: text, isUser: true });
+                if (ticket.subject === 'Новое обращение') ticket.subject = text.substring(0, 20) + (text.length>20 ? '...' : '');
+                chatInput.value = '';
+                setTimeout(() => { const botReply = "Ваше сообщение принято. Оператор ответит в ближайшее время."; addMessageUI(botReply, false); ticket.messages.push({ text: botReply, isUser: false }); }, 1000);
+            }
+            chatSendBtn.onclick = handleSend; chatInput.addEventListener('keypress', (e) => { if (e.key === 'Enter') handleSend(); });
+
+            // --- ОБЩАЯ ЛОГИКА ОТОБРАЖЕНИЯ И ХАЙЛАЙТОВ ---
+            
+            function initListHighlights(containerId) {
+                const containers = containerId ?[document.getElementById(containerId)] : document.querySelectorAll('.horizontal-scroll');
+                containers.forEach(container => {
+                    if(!container) return;
+                    
+                    const oldHighlight = container.querySelector('.list-highlight');
+                    if(oldHighlight) oldHighlight.remove();
+
+                    const highlight = document.createElement('div');
+                    highlight.className = 'list-highlight';
+                    container.appendChild(highlight);
+                    
+                    const items = container.querySelectorAll('.club-circle, .party-card-item');
+                    items.forEach(item => {
+                        item.addEventListener('mouseenter', () => {
+                            const left = item.offsetLeft; const top = item.offsetTop;
+                            const width = item.offsetWidth; const height = item.offsetHeight;
+                            highlight.style.width = `${width}px`; highlight.style.height = `${height}px`;
+                            highlight.style.transform = `translate(${left}px, ${top}px)`;
+                            highlight.style.opacity = 1;
+                            if(item.classList.contains('club-circle')) highlight.style.borderRadius = '16px'; else highlight.style.borderRadius = '16px';
+                        });
+                    });
+                    container.addEventListener('mouseleave', () => { highlight.style.opacity = 0; });
+                });
+            }
+
+            function updateNavHighlight(index) {
+                if (!navItems[index]) return;
+                const target = navItems[index]; const highlight = document.getElementById('navHighlight');
+                const left = target.offsetLeft; const width = target.offsetWidth;
+                highlight.style.width = `${width}px`; highlight.style.transform = `translateX(${left}px)`;
+            }
+
+            function setActivePage(index) {
+                if (index < 0 || index > 4) return;
+                if (navigator.vibrate) navigator.vibrate(10);
+                updateNavHighlight(index);
+                pagesSlider.style.transform = `translateX(-${index * 100}%)`;
+                if (index === 0) checkHomeScroll(); else navBar.classList.remove('hidden');
+                if (index === 1 && !mapInstance) setTimeout(initYandexMap, 300);
+                navItems.forEach(n => n.classList.remove('active'));
+                navItems[index].classList.add('active');
+                currentPageIndex = index;
+            }
+            setTimeout(() => updateNavHighlight(0), 100);
+            window.addEventListener('resize', () => updateNavHighlight(currentPageIndex));
+            navItems.forEach(item => { item.addEventListener('click', () => { const idx = parseInt(item.dataset.index); setActivePage(idx); }); });
+
+            window.toggleExpand = function(id, btn) {
+                const container = document.getElementById(id); if (!container) return; container.classList.toggle('expanded');
+                if (btn) { if (container.classList.contains('expanded')) btn.innerText = "Свернуть"; else { btn.innerText = "Смотреть все"; container.scrollLeft = 0; } }
+            };
+            window.openFullList = function(type) { const modal = document.getElementById('fullListModal'); modal.style.display = 'flex'; setTimeout(()=>modal.classList.add('active'), 10); };
+            
+            document.getElementById('detailsBack').onclick = () => { detailsPage.classList.remove('active'); navBar.classList.remove('hidden'); };
+
+            window.openDetailsPage = function(title, desc, img) {
+                document.getElementById('detailsTitle').innerText = title;
+                document.getElementById('detailsDesc').innerHTML = desc + "<br><br>Подробная информация о заведении или организаторе.";
+                document.getElementById('detailsImg').src = img;
+                const eventsContainer = document.getElementById('detailsEventsList'); eventsContainer.innerHTML = '';
+                
+                // Ищем реальные добавленные концерты и вечеринки для данного заведения
+                let venueEvents = [...concerts, ...weekendParties].filter(c => c.venue === title);
+                
+                // Если мероприятий нет, создаем пустышки для демонстрации
+                if (venueEvents.length === 0) {
+                    for(let i=1; i<=3; i++) venueEvents.push({title: `Мероприятие ${i} @ ${title}`, date: "Скоро", time: "", desc: `Описание мероприятия ${i}.`, img: img});
+                }
+
+                venueEvents.forEach((ev, index) => {
+                    const el = document.createElement('div'); el.className = 'party-card-item'; 
+                    const displayDate = ev.date + (ev.time ? ' ' + ev.time : '');
+                    el.innerHTML = `<img src="${ev.img}" class="party-img"><div class="party-overlay"><div class="party-title">${ev.title}</div><div class="party-date">${displayDate}</div></div>`;
+                    el.onclick = () => openReelsModal(venueEvents, index); 
+                    eventsContainer.appendChild(el);
+                });
+                
+                detailsPage.classList.add('active'); navBar.classList.add('hidden');
+            }
+
+            const reelsModal = document.getElementById('reelsModal');
+            const reelsImg = document.getElementById('reelsImg');
+            const reelsTitle = document.getElementById('reelsTitle');
+            const reelsDesc = document.getElementById('reelsDesc');
+            const progressContainer = document.getElementById('storyProgressContainer');
+            const likeBtn = document.getElementById('reelsLikeBtn');
+            const likeCount = document.getElementById('reelsLikeCount');
+
+            let currentReelIndex = 0; let currentReelData =[];
+
+            function openReelsModal(dataArray, startIndex) {
+                currentReelData = dataArray; currentReelIndex = startIndex;
+                progressContainer.innerHTML = '';
+                currentReelData.forEach((_, i) => { const bar = document.createElement('div'); bar.className = 'story-bar'; bar.innerHTML = '<div class="story-fill"></div>'; progressContainer.appendChild(bar); });
+                reelsModal.style.display = 'flex'; void reelsModal.offsetWidth; reelsModal.classList.add('active');
+                showReel(currentReelIndex);
+                document.querySelector('.reels-content-wrapper').scrollTop = 0;
+            }
+
+            function showReel(index) {
+                if(index < 0 || index >= currentReelData.length) { closeReels(); return; }
+                currentReelIndex = index; const data = currentReelData[index];
+                reelsImg.src = data.img; reelsTitle.innerText = data.title; reelsDesc.innerText = data.desc;
+                likeBtn.classList.remove('active'); likeCount.innerText = (Math.random() * 2 + 1).toFixed(1) + 'k';
+                const fills = document.querySelectorAll('.story-fill');
+                fills.forEach((f, i) => {
+                    f.style.transition = 'none';
+                    if (i < index) f.style.width = '100%'; else f.style.width = '0%';
+                    if(i === index) { void f.offsetWidth; f.style.transition = 'width 5s linear'; f.style.width = '100%'; const onEnd = () => { f.removeEventListener('transitionend', onEnd); if (i === currentReelIndex) showReel(index + 1); }; f.addEventListener('transitionend', onEnd); }
+                });
+            }
+
+            function closeReels() { reelsModal.classList.remove('active'); setTimeout(() => { if(!reelsModal.classList.contains('active')) reelsModal.style.display = 'none'; }, 300); }
+            likeBtn.onclick = () => { likeBtn.classList.toggle('active'); if(navigator.vibrate) navigator.vibrate(20); };
+            document.querySelector('.reels-close-btn').onclick = closeReels;
+            document.querySelector('.tap-left').onclick = () => showReel(currentReelIndex - 1);
+            document.querySelector('.tap-right').onclick = () => showReel(currentReelIndex + 1);
+            reelsModal.addEventListener('click', (e) => { if(e.target === reelsModal) closeReels(); });
+
+            // GALLERY LOGIC
+            const galleryModal = document.getElementById('eventGalleryModal');
+            const openGalleryBtn = document.getElementById('openGalleryBtn');
+            const galleryClose = document.querySelector('.gallery-close');
+            const addPhotoBtn = document.getElementById('addPhotoBtn');
+            const cameraInput = document.getElementById('cameraInput');
+            const galleryGrid = document.getElementById('galleryGrid');
+
+            openGalleryBtn.onclick = () => { galleryModal.style.display = 'flex'; setTimeout(() => galleryModal.classList.add('active'), 10); };
+            galleryClose.onclick = () => { galleryModal.classList.remove('active'); setTimeout(() => galleryModal.style.display = 'none', 300); };
+            addPhotoBtn.onclick = () => cameraInput.click();
+            cameraInput.onchange = (e) => {
+                const file = e.target.files[0];
+                if (file) {
+                    const reader = new FileReader();
+                    reader.onload = (ev) => { const div = document.createElement('div'); div.className = 'gallery-item'; div.innerHTML = `<img src="${ev.target.result}" class="gallery-img">`; galleryGrid.prepend(div); };
+                    reader.readAsDataURL(file);
+                }
+            };
+
+            // --- MAP INIT ---
+            function initYandexMap() {
+                if (typeof ymaps === 'undefined') return;
+                ymaps.ready(() => {
+                    document.getElementById('map').innerHTML = '';
+                    mapInstance = new ymaps.Map('map', { center:[56.3287, 43.9956], zoom: 14, controls:[] });
+                    const MyIconContentLayout = ymaps.templateLayoutFactory.createClass('<div class="custom-map-marker"><div class="marker-label">$[properties.name]</div><div class="marker-dot"></div></div>');
+                    const ActiveIconContentLayout = ymaps.templateLayoutFactory.createClass('<div class="custom-map-marker"><div class="marker-label">$[properties.name]</div><div class="marker-dot active-dot"></div></div>');
+                    ymaps.layout.storage.add('MyIconContentLayout', MyIconContentLayout); ymaps.layout.storage.add('ActiveIconContentLayout', ActiveIconContentLayout);
+                    
+                    const popup = document.getElementById('mapPopup'); 
+                    const pClose = document.querySelector('.map-popup-close'); 
+                    const pMoreBtn = document.getElementById('mapPopupMoreBtn'); 
+                    pClose.onclick = () => { popup.classList.remove('active'); clearTimeout(typeWriterTimeout); currentMapBarData = null; };
+                    mapInstance.events.add('click', () => popup.classList.remove('active'));
+                    pMoreBtn.onclick = () => { if (currentMapBarData) openDetailsPage(currentMapBarData.name, currentMapBarData.desc, currentMapBarData.img); };
+                    
+                    renderMapMarkers(); 
+                });
+            }
+
+            mapBtn.addEventListener('click', () => { if(mapInstance && navigator.geolocation) { navigator.geolocation.getCurrentPosition(pos => { mapInstance.setCenter([pos.coords.latitude, pos.coords.longitude], 14, { duration: 500 }); }); } });
+
+            const sheetHeader = document.querySelector('.sheet-header'); const navH = 85; const peekH = 35;
+            let isSheetDragging = false; let startY = 0; let startTranslate = 0; let sheetHeight = 0;
+            function getCollapsedY() { sheetHeight = bottomSheet.offsetHeight; return sheetHeight - peekH - navH; }
+            function setSheetState(collapsed) {
+                bottomSheet.style.transition = 'transform 0.4s cubic-bezier(0.19, 1, 0.22, 1)';
+                const targetY = collapsed ? getCollapsedY() : 0; bottomSheet.style.transform = `translateY(${targetY}px)`;
+                const btnBottom = collapsed ? (navH + peekH + 20) : (navH + 20); mapBtn.style.bottom = `${btnBottom}px`;
+                const mapEl = document.getElementById('map'); if (!collapsed) mapEl.style.transform = 'translateY(-25vh)'; else mapEl.style.transform = 'translateY(0)';
+            }
+            window.setSheetState = setSheetState; setTimeout(() => setSheetState(true), 100);
+            function onDragStart(y) { isSheetDragging = true; startY = y; const style = window.getComputedStyle(bottomSheet); const matrix = new WebKitCSSMatrix(style.transform); startTranslate = matrix.m42; bottomSheet.style.transition = 'none'; }
+            function onDragMove(y) { if (!isSheetDragging) return; const delta = y - startY; let newTranslate = startTranslate + delta; const max = getCollapsedY(); if (newTranslate < 0) newTranslate = 0; if (newTranslate > max) newTranslate = max; bottomSheet.style.transform = `translateY(${newTranslate}px)`; }
+            function onDragEnd() { if (!isSheetDragging) return; isSheetDragging = false; const style = window.getComputedStyle(bottomSheet); const matrix = new WebKitCSSMatrix(style.transform); const currentY = matrix.m42; const max = getCollapsedY(); if (currentY < max * 0.75) setSheetState(false); else setSheetState(true); }
+            sheetHeader.addEventListener('touchstart', e => onDragStart(e.touches[0].clientY), {passive:false}); document.addEventListener('touchmove', e => onDragMove(e.touches[0].clientY), {passive:false}); document.addEventListener('touchend', onDragEnd);
+            sheetHeader.addEventListener('mousedown', e => { e.preventDefault(); onDragStart(e.clientY); }); document.addEventListener('mousemove', e => { if(isSheetDragging) e.preventDefault(); onDragMove(e.clientY); }); document.addEventListener('mouseup', onDragEnd);
+
+            // Card Stack/QR Logic
+            document.querySelectorAll('.stacked-card').forEach(card => {
+                let holdTimer; let dragTriggered = false; const cardStack = document.getElementById('cardStack');
+                card.onclick = () => {
+                    if (dragTriggered) return;
+                    const walletModal = document.getElementById('walletModal'); const qrImg = document.getElementById('modalQrImg'); const cardName = card.dataset.cardName;
+                    const hourStamp = Math.floor(Date.now() / 3600000); const sessionID = Math.random().toString(36).substring(7); const qrData = `SNK_${cardName}_H${hourStamp}_S${sessionID}`;
+                    walletModal.querySelector('.modal-card-name').innerText = cardName; walletModal.querySelector('.modal-bonuses').innerText = card.dataset.bonuses; walletModal.querySelector('.modal-content').style.background = `linear-gradient(135deg, ${card.dataset.bgStart} 0%, ${card.dataset.bgEnd} 100%)`; 
+                    qrImg.src = `https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent(qrData)}`;
+                    const textColor = card.dataset.textColor || 'light'; const modalContent = walletModal.querySelector('.modal-content'); if(textColor === 'dark') modalContent.classList.add('dark-text'); else modalContent.classList.remove('dark-text'); 
+                    walletModal.style.display = 'flex'; setTimeout(()=>walletModal.classList.add('open'), 10);
+                };
+
+                let startY = 0; let isDragMode = false;
+                const onStart = (y) => { startY = y; dragTriggered = false; holdTimer = setTimeout(() => { isDragMode = true; dragTriggered = true; card.classList.add('dragging'); if(navigator.vibrate) navigator.vibrate(30); }, 300); };
+                const onMove = (e) => { const y = e.type.includes('touch') ? e.touches[0].clientY : e.clientY; if(!isDragMode) { if(Math.abs(y - startY) > 10) clearTimeout(holdTimer); return; } e.preventDefault(); card.style.transform = `translateY(${y - startY}px) scale(1.05)`; };
+                const onEnd = (e) => { clearTimeout(holdTimer); const y = e.type.includes('touch') ? (e.changedTouches ? e.changedTouches[0].clientY : e.clientY) : e.clientY; card.style.transform = ''; if(isDragMode) { isDragMode = false; card.classList.remove('dragging'); const siblings = [...cardStack.querySelectorAll('.stacked-card:not(.dragging)')]; const next = siblings.find(s => y < s.getBoundingClientRect().top + s.offsetHeight/2); if(next) cardStack.insertBefore(card, next); else cardStack.appendChild(card); } };
+                card.addEventListener('touchstart', e => onStart(e.touches[0].clientY), {passive:false}); card.addEventListener('touchmove', onMove, {passive:false}); card.addEventListener('touchend', onEnd);
+                card.addEventListener('mousedown', e => onStart(e.clientY)); window.addEventListener('mousemove', onMove); window.addEventListener('mouseup', onEnd);
+            });
+
+            // Global Modal Closing Logic
+            document.querySelectorAll('.modal-close, .fl-close, .gallery-close').forEach(btn => { 
+                btn.onclick = (e) => { 
+                    const modal = e.target.closest('.modal-overlay, .full-list-modal, .event-gallery-modal');
+                    if (modal) { modal.classList.remove('open'); modal.classList.remove('active'); setTimeout(() => { modal.style.display = 'none'; }, 300); }
+                }; 
+            });
+
+            let swipeStartX = 0; const onSwipeStart = (x) => swipeStartX = x;
+            const onSwipeEnd = (x, target) => { if(target.closest('.bottom-sheet, .card-stack, .modal-overlay, #map, .horizontal-scroll, .reels-overlay, .details-content-wrapper, .full-list-modal, .event-gallery-modal, .rating-list, .profile-container, .docs-grid, .history-list')) return; const dX = x - swipeStartX; if(detailsPage.classList.contains('active')) { if(dX > 100) document.getElementById('detailsBack').click(); return; } if (Math.abs(dX) > 100) { if (dX > 0 && currentPageIndex > 0) setActivePage(currentPageIndex - 1); else if (dX < 0 && currentPageIndex < 4) setActivePage(currentPageIndex + 1); } };
+            document.addEventListener('touchstart', e => onSwipeStart(e.changedTouches[0].screenX), {passive:true}); document.addEventListener('touchend', e => onSwipeEnd(e.changedTouches[0].screenX, e.target)); document.addEventListener('mousedown', e => onSwipeStart(e.screenX)); document.addEventListener('mouseup', e => onSwipeEnd(e.screenX, e.target));
+
+            // Home Parallax
+            function checkHomeScroll() {
+                if (currentPageIndex !== 0) return; 
+                const s = homePage.scrollTop; const max = 150; const p = Math.min(s/max, 1); 
+                const scale = 1 - 0.85*p; const top = 50 - 42*p; 
+                logo.style.top = `${top}%`; logo.style.transform = `translate(-50%, -50%) scale(${scale})`; logo.style.opacity = 1 - p; 
+                homeContent.style.opacity = p; homeContent.style.transform = `translateY(${(1-p)*50}px)`; 
+                if (s > 10) navBar.classList.remove('hidden'); else navBar.classList.add('hidden');
+            }
+            homePage.addEventListener('scroll', () => requestAnimationFrame(checkHomeScroll)); 
+            
+            // Запуск рендеринга первых данных 
+            renderHomeClubs();
+            renderHomeOrganizers();
+            renderHomeConcerts();
+            renderHomeWeekendParties();
+            renderHomeTopWeek();
+            renderBottomSheet();
+            
+            // Initialization
+            setActivePage(0);
+            homePage.scrollTop = 0;
+            checkHomeScroll();
+        });
+    </script>
+</body>
+</html>
